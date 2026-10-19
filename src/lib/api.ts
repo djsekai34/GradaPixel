@@ -4,6 +4,8 @@ import { isPlatformChoice, type CreditPlatformChoice } from "@/lib/credit-platfo
 import { sanitizeRich } from "@/lib/richtext"
 import { safeExternalUrl, safeUrl, YOUTUBE_ID } from "@/lib/url"
 import type { Article, ArticleSummary, ContentBlock } from "@/types/article"
+import { normalizeRows } from "@/lib/table"
+import { parseTweetUrl } from "@/lib/tweet"
 
 
 function db() {
@@ -171,6 +173,23 @@ function parseBlock(raw: unknown): ContentBlock | null {
         title: optionalString(b.title) ?? "Vídeo",
         caption: optionalString(b.caption),
       }
+    }
+    case "table": {
+      if (!Array.isArray(b.rows)) return null
+      const rows = b.rows
+        .filter((r): r is unknown[] => Array.isArray(r))
+        .map((r) => r.map((c) => (typeof c === "string" ? c : "")))
+      if (rows.length === 0) return null
+      return {
+        type: "table",
+        header: b.header !== false,
+        rows: normalizeRows(rows),
+        caption: optionalString(b.caption),
+      }
+    }
+    case "tweet": {
+      const tweet = typeof b.url === "string" ? parseTweetUrl(b.url) : null
+      return tweet ? { type: "tweet", url: tweet.url, caption: optionalString(b.caption) } : null
     }
     default:
       return null

@@ -1,9 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import "./shadcn-tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
-@plugin "@tailwindcss/typography";
 
 /* Puente entre las variables de shadcn y las clases de Tailwind */
 @theme inline {
@@ -260,4 +259,45 @@ html[data-contrast="high"] {
 html.dark[data-contrast="high"] {
   --field: #000000;
   --field-border: #ffffff;
+}
+
+/* ===== Páginas legales (sustituye a las clases «prose») ===== */
+@layer components {
+  .legal-content {
+    @apply font-serif leading-7;
+  }
+  .legal-content > * + * {
+    @apply mt-4;
+  }
+  .legal-content h2 {
+    @apply mt-8 font-display text-3xl leading-tight font-bold uppercase italic;
+  }
+  .legal-content h3 {
+    @apply mt-6 font-display text-2xl leading-tight font-bold uppercase italic;
+  }
+  .legal-content ul {
+    @apply list-disc pl-6;
+  }
+  .legal-content ol {
+    @apply list-decimal pl-6;
+  }
+  .legal-content li + li {
+    @apply mt-1.5;
+  }
+  .legal-content a {
+    @apply text-azul underline underline-offset-2;
+  }
+  .legal-content code {
+    @apply bg-muted px-1.5 py-0.5 text-[0.9em];
+  }
+  .legal-content table {
+    @apply w-full border-collapse text-sm;
+  }
+  .legal-content th,
+  .legal-content td {
+    @apply border border-border px-3 py-2 text-left align-top;
+  }
+  .legal-content th {
+    @apply bg-muted font-bold;
+  }
 }

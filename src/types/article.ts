@@ -16,6 +16,8 @@ export type ContentBlock =
   | { type: "video"; youtubeId: string; title: string; caption?: string }
   | { type: "upload-video"; src: string; title: string; caption?: string }
   | { type: "quote"; text: string; author?: string }
+  | { type: "table"; header: boolean; rows: string[][]; caption?: string }
+  | { type: "tweet"; url: string; caption?: string }
 
 // Lo que necesitan las listas y tarjetas (sin el texto completo)
 export interface ArticleSummary {

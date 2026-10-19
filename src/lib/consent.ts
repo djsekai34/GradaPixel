@@ -6,7 +6,7 @@ export interface Consent {
 
 export const CONSENT_KEY = "gp-cookie-consent"
 // Súbela cuando añadas una categoría nueva: se volverá a preguntar a todos
-export const CONSENT_VERSION = 1
+export const CONSENT_VERSION = 2
 const MAX_AGE_MS = 1000 * 60 * 60 * 24 * 730 // unos 24 meses
 
 export function readConsent(): Consent | null {

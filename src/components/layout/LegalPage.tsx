@@ -9,9 +9,7 @@ export default function LegalPage({ title, children }: { title: string; children
         {title}
       </h1>
       <p className="mt-3 text-sm text-muted-foreground">Última actualización: {site.updated}</p>
-      <div className="prose dark:prose-invert prose-headings:font-display prose-headings:font-bold prose-headings:uppercase prose-headings:italic prose-a:text-azul mt-8 max-w-none font-serif">
-        {children}
-      </div>
+      <div className="legal-content mt-8">{children}</div>
     </main>
   )
 }

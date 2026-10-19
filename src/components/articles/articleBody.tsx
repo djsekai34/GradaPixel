@@ -1,6 +1,8 @@
 import type { ContentBlock } from "@/types/article"
 import Credit from "./Credit"
 import RichText from "./RichText"
+import TableBlock from "./TableBlock"
+import TweetEmbed from "./TweetEmbed"
 import VideoEmbed from "./videoEmbed"
 
 export default function ArticleBody({ blocks }: { blocks: ContentBlock[] }) {
@@ -99,6 +101,30 @@ export default function ArticleBody({ blocks }: { blocks: ContentBlock[] }) {
                   </footer>
                 )}
               </blockquote>
+            )
+
+          case "table":
+            return (
+              <figure key={i} className="my-8">
+                <TableBlock header={block.header} rows={block.rows} caption={block.caption} />
+                {block.caption && (
+                  <figcaption className="mt-2 text-sm text-muted-foreground">
+                    {block.caption}
+                  </figcaption>
+                )}
+              </figure>
+            )
+
+          case "tweet":
+            return (
+              <figure key={i} className="my-8">
+                <TweetEmbed url={block.url} />
+                {block.caption && (
+                  <figcaption className="mt-2 text-center text-sm text-muted-foreground">
+                    {block.caption}
+                  </figcaption>
+                )}
+              </figure>
             )
         }
       })}

@@ -76,6 +76,7 @@ export default function PrivacyPage() {
         <li>{site.hosting}, que aloja la web.</li>
         <li>Google (YouTube), solo si pulsas «Cargar vídeo». Consulta la <a href="/cookies">política de cookies</a>.</li>
         <li>Google (Gmail), que envía los correos, y Supabase, que guarda la lista de suscriptores, como encargados del tratamiento.</li>      </ul>
+              <li>X (antes Twitter), solo si cargas un tuit incrustado, ya sea al pulsar «Cargar el tuit aquí» o al aceptar el contenido externo.</li>
       <p>No vendemos tus datos ni los usamos para publicidad ni para elaborar perfiles.</p>
 
       <h2>Tus derechos</h2>

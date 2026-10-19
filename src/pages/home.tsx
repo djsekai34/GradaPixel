@@ -4,6 +4,9 @@ import ArticleCard from "@/components/articles/articleCard"
 import CategoryTag from "@/components/articles/categoryTag"
 import PageMessage from "@/components/layout/pageMensaje"
 
+// Cuántas noticias salen en «Última hora» (sin contar la de la portada grande)
+const LATEST_COUNT = 4
+
 export default function Home() {
   const { data, isPending, isError } = useArticles()
 
@@ -20,7 +23,9 @@ export default function Home() {
   }
 
   const featured = data.find((a) => a.featured) ?? data[0]
-  const rest = data.filter((a) => a.slug !== featured.slug).slice(0, 12)
+
+  // Las más recientes (la lista ya viene de la más nueva a la más antigua), menos la de la portada
+  const latest = data.filter((a) => a.slug !== featured.slug).slice(0, LATEST_COUNT)
 
   // El destacado tiene su propia foto y su propio encuadre. Si no los ha tocado, usa los de la portada.
   const heroImage = featured.featureImage ?? featured.image
@@ -74,13 +79,13 @@ export default function Home() {
         )}
       </section>
 
-      {rest.length > 0 && (
+      {latest.length > 0 && (
         <section aria-label="Últimas noticias" className="mt-10">
           <h2 className="font-display text-3xl font-bold italic uppercase">
-            Otras <span className="text-azul">noticias</span>
+            Últimas <span className="text-azul">noticias</span>
           </h2>
           <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {rest.map((a) => (
+            {latest.map((a) => (
               <ArticleCard key={a.slug} article={a} />
             ))}
           </div>

@@ -43,10 +43,10 @@ function Settings() {
               className="mt-1 size-4 accent-azul"
             />
             <label htmlFor="cookies-videos" className="text-sm">
-              <span className="block font-bold">Vídeos de YouTube</span>
+              <span className="block font-bold">Contenido externo (YouTube y X)</span>
               <span className="text-muted-foreground">
-                Permite reproducir vídeos incrustados. YouTube (Google) puede guardar cookies en
-                tu dispositivo. Si lo desactivas, cada vídeo te pedirá permiso antes de cargarse.
+                Permite reproducir vídeos incrustados. YouTube (Google) vídeos de YouTube 
+                y tuits de X, que pueden guardar cookies de Google y de X.
               </span>
             </label>
           </div>

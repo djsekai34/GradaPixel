@@ -1,4 +1,6 @@
 import { isHtmlEmpty, sanitizeRich, textToHtml } from "@/lib/richtext"
+import { isTableEmpty, normalizeRows, trimTrailingEmptyRows } from "@/lib/table"
+import { parseTweetUrl } from "@/lib/tweet"
 import { safeExternalUrl } from "@/lib/url"
 import type { ContentBlock } from "@/types/article"
 
@@ -23,6 +25,20 @@ export function newBlock(type: BlockType): EditorBlock {
       return { _id, type, youtubeId: "", title: "", caption: "" }
     case "upload-video":
       return { _id, type, src: "", title: "", caption: "" }
+    case "table":
+      return {
+        _id,
+        type,
+        header: true,
+        rows: [
+          ["", "", ""],
+          ["", "", ""],
+          ["", "", ""],
+        ],
+        caption: "",
+      }
+    case "tweet":
+      return { _id, type, url: "", caption: "" }
   }
 }
 
@@ -38,6 +54,8 @@ export function withIds(content: ContentBlock[]): EditorBlock[] {
 
 export function isEmptyText(b: EditorBlock): boolean {
   if (b.type === "richtext") return isHtmlEmpty(b.html)
+  if (b.type === "table") return isTableEmpty(b.rows)
+  if (b.type === "tweet") return b.url.trim() === ""
   return (
     (b.type === "paragraph" || b.type === "heading" || b.type === "quote") && b.text.trim() === ""
   )
@@ -86,5 +104,20 @@ export function clean(b: EditorBlock): ContentBlock {
         title: b.title.trim() || "Vídeo",
         ...(b.caption?.trim() ? { caption: b.caption.trim() } : {}),
       }
+    case "table":
+      return {
+        type: "table",
+        header: b.header,
+        rows: trimTrailingEmptyRows(normalizeRows(b.rows)),
+        ...(b.caption?.trim() ? { caption: b.caption.trim().slice(0, 300) } : {}),
+      }
+    case "tweet": {
+      const tweet = parseTweetUrl(b.url)
+      return {
+        type: "tweet",
+        url: tweet ? tweet.url : b.url.trim(),
+        ...(b.caption?.trim() ? { caption: b.caption.trim() } : {}),
+      }
+    }
   }
 }

@@ -1,10 +1,14 @@
 import { useId, type ReactNode } from "react"
+import TweetEmbed from "@/components/articles/TweetEmbed"
 import { isHtmlEmpty } from "@/lib/richtext"
+import { isTableEmpty } from "@/lib/table"
+import { parseTweetUrl } from "@/lib/tweet"
 import { parseYoutubeId, safeUrl, YOUTUBE_ID } from "@/lib/url"
 import type { EditorBlock } from "./blocks"
 import CreditFields from "./creditFields"
 import MediaUpload from "./mediaupload"
 import RichTextEditor from "./RichTextEditor"
+import TableEditor from "./TableEditor"
 import { buttonClass, dangerButtonClass, inputClass } from "./ui"
 
 const labels: Record<EditorBlock["type"], string> = {
@@ -15,6 +19,8 @@ const labels: Record<EditorBlock["type"], string> = {
   image: "Imagen",
   video: "Vídeo de YouTube",
   "upload-video": "Vídeo propio",
+  table: "Tabla",
+  tweet: "Tuit de X",
 }
 
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
@@ -30,6 +36,8 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 
 function hasContent(b: EditorBlock): boolean {
   if (b.type === "richtext") return !isHtmlEmpty(b.html)
+  if (b.type === "table") return !isTableEmpty(b.rows)
+  if (b.type === "tweet") return b.url.trim() !== ""
   if ("text" in b) return b.text.trim() !== ""
   if ("src" in b) return b.src !== ""
   return b.youtubeId !== ""
@@ -153,7 +161,7 @@ export default function BlockEditor({
               className={inputClass}
             />
           </Field>
-                   <CreditFields
+          <CreditFields
             textLabel="Crédito de la foto: nombre o usuario (opcional)"
             value={{
               text: block.credit ?? "",
@@ -244,6 +252,54 @@ export default function BlockEditor({
             />
           </Field>
           <Field id={`${uid}-caption`} label="Pie del vídeo (opcional)">
+            <input
+              id={`${uid}-caption`}
+              value={block.caption ?? ""}
+              maxLength={300}
+              onChange={(e) => onChange({ ...block, caption: e.target.value })}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+      )
+      break
+    }
+
+    case "table":
+      body = (
+        <TableEditor
+          value={{ header: block.header, rows: block.rows, caption: block.caption ?? "" }}
+          onChange={(v) => onChange({ ...block, header: v.header, rows: v.rows, caption: v.caption })}
+        />
+      )
+      break
+
+    case "tweet": {
+      const tweet = parseTweetUrl(block.url)
+      body = (
+        <div className="space-y-3">
+          <Field id={`${uid}-tweet`} label="Enlace del tuit">
+            <input
+              id={`${uid}-tweet`}
+              value={block.url}
+              placeholder="https://x.com/usuario/status/123456789"
+              onChange={(e) => onChange({ ...block, url: e.target.value })}
+              className={inputClass}
+            />
+          </Field>
+          {block.url.trim() !== "" && (
+            <p className={`text-sm ${tweet ? "text-muted-foreground" : "text-destructive"}`}>
+              {tweet
+                ? `Tuit reconocido: @${tweet.user}.`
+                : "No reconozco este enlace. Pega el enlace completo del tuit, con el formato https://x.com/usuario/status/123…"}
+            </p>
+          )}
+          {tweet && (
+            <div className="max-w-xl">
+              <TweetEmbed key={tweet.id} url={tweet.url} />
+            </div>
+          )}
+          <Field id={`${uid}-caption`} label="Pie del tuit (opcional)">
             <input
               id={`${uid}-caption`}
               value={block.caption ?? ""}

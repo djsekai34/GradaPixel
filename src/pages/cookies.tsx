@@ -92,9 +92,23 @@ export default function CookiesPage() {
                 nada.
               </td>
             </tr>
-                        <tr>
+            <tr>
+              <td>Cookies de X (Twitter)</td>
+              <td>Mostrar los tuits incrustados.</td>
+              <td>X</td>
+              <td>Según X</td>
+              <td>
+                Sí. Solo se cargan si aceptas el contenido externo en el panel
+                de cookies o pulsas «Cargar el tuit aquí». Antes de eso, X no
+                recibe nada.
+              </td>
+            </tr>
+            <tr>
               <td>gp-accessibility</td>
-              <td>Recordar tus ajustes de accesibilidad (tamaño del texto, contraste, fuente…).</td>
+              <td>
+                Recordar tus ajustes de accesibilidad (tamaño del texto,
+                contraste, fuente…).
+              </td>
               <td>Propia</td>
               <td>Hasta que la borres o restablezcas los ajustes</td>
               <td>No: es una personalización que eliges tú.</td>

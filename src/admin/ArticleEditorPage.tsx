@@ -21,6 +21,7 @@ import MediaUpload from "./mediaupload"
 import NewsletterSend from "./NewsletterSend"
 import { savePreview } from "./previewStore"
 import { buttonClass, inputClass, primaryButtonClass } from "./ui"
+import { parseTweetUrl } from "@/lib/tweet"
 
 interface FormState {
   title: string
@@ -52,6 +53,8 @@ const addButtons: { type: BlockType; label: string }[] = [
   { type: "quote", label: "+ Cita" },
   { type: "video", label: "+ Vídeo YouTube" },
   { type: "upload-video", label: "+ Vídeo propio" },
+    { type: "table", label: "+ Tabla" },
+  { type: "tweet", label: "+ Tuit" }
 ]
 
 const toInputValue = (iso: string) => format(new Date(iso), "yyyy-MM-dd'T'HH:mm")
@@ -122,6 +125,12 @@ function getProblems(
       if (!YOUTUBE_ID.test(b.youtubeId)) problems.push(`Bloque ${n}: el enlace de YouTube no es válido.`)
     } else if (b.type === "upload-video") {
       if (!safeUrl(b.src)) problems.push(`Bloque ${n}: sube un vídeo.`)
+         } else if (b.type === "tweet") {
+      if (!parseTweetUrl(b.url)) {
+        problems.push(
+          `Bloque ${n}: el enlace del tuit no es válido (debe ser como https://x.com/usuario/status/123…).`
+        )
+      }
     }
   })
 
