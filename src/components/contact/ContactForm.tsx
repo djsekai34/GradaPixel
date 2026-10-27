@@ -4,12 +4,16 @@ import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { motion, useReducedMotion } from "motion/react"
 import { Check, Send } from "lucide-react"
+import { useT } from "@/components/language/useT"
 import {
+  ContactSendError,
+  contactReasonKeys,
   contactReasons,
   contactSchema,
   sendContactMessage,
   type ContactValues,
 } from "@/lib/contact"
+import { isKey, type Key } from "@/lib/i18n"
 import { site } from "@/lib/site"
 import { fieldClass, fieldInvalidClass } from "@/lib/form-styles"
 
@@ -48,9 +52,11 @@ function Field({
 }
 
 export default function ContactForm() {
+  const t = useT()
   const reduceMotion = useReducedMotion()
   const [sent, setSent] = useState(false)
-  const [sendError, setSendError] = useState<string | null>(null)
+  // Se guarda la clave del mensaje, no el texto: si cambias de idioma, se traduce solo
+  const [sendError, setSendError] = useState<Key | null>(null)
   const [cooldownUntil, setCooldownUntil] = useState(0)
 
   const {
@@ -67,6 +73,9 @@ export default function ContactForm() {
 
   const message = useWatch({ control, name: "message" })
 
+  // Los avisos de validación llegan como claves del diccionario
+  const tError = (text?: string) => (text === undefined ? undefined : isKey(text) ? t(text) : text)
+
   async function onSubmit(values: ContactValues) {
     setSendError(null)
 
@@ -76,7 +85,7 @@ export default function ContactForm() {
       return
     }
     if (Date.now() < cooldownUntil) {
-      setSendError("Espera unos segundos antes de enviar otro mensaje.")
+      setSendError("contact.cooldown")
       return
     }
 
@@ -86,7 +95,7 @@ export default function ContactForm() {
       reset()
       setSent(true)
     } catch (e) {
-      setSendError(e instanceof Error ? e.message : "No hemos podido enviar tu mensaje.")
+      setSendError(e instanceof ContactSendError ? e.key : "contact.sendFailed")
     }
   }
 
@@ -103,17 +112,16 @@ export default function ContactForm() {
           <Check size={22} aria-hidden="true" />
         </div>
         <h2 className="mt-4 font-display text-3xl font-bold italic uppercase leading-none">
-          ¡Mensaje <span className="text-azul">enviado</span>!
+          {t("contact.sentA")} <span className="text-azul">{t("contact.sentB")}</span>
+          {t("contact.sentC")}
         </h2>
-        <p className="mt-2 font-serif">
-          Gracias por escribirnos. Te responderemos al correo que nos has dado lo antes posible.
-        </p>
+        <p className="mt-2 font-serif">{t("contact.sentText")}</p>
         <button
           type="button"
           onClick={() => setSent(false)}
           className="mt-5 border border-foreground px-5 py-2 font-display text-base font-bold uppercase italic tracking-wide transition-colors hover:bg-foreground hover:text-background"
         >
-          Enviar otro mensaje
+          {t("contact.sendAnother")}
         </button>
       </motion.div>
     )
@@ -122,7 +130,7 @@ export default function ContactForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field id="contact-name" label="Nombre" error={errors.name?.message}>
+        <Field id="contact-name" label={t("contact.name")} error={tError(errors.name?.message)}>
           <input
             id="contact-name"
             type="text"
@@ -134,7 +142,7 @@ export default function ContactForm() {
           />
         </Field>
 
-        <Field id="contact-email" label="Correo" error={errors.email?.message}>
+        <Field id="contact-email" label={t("contact.email")} error={tError(errors.email?.message)}>
           <input
             id="contact-email"
             type="email"
@@ -147,7 +155,7 @@ export default function ContactForm() {
         </Field>
       </div>
 
-      <Field id="contact-reason" label="Motivo" error={errors.reason?.message}>
+      <Field id="contact-reason" label={t("contact.reason")} error={tError(errors.reason?.message)}>
         <select
           id="contact-reason"
           aria-invalid={Boolean(errors.reason)}
@@ -155,16 +163,17 @@ export default function ContactForm() {
           className={inputClass(Boolean(errors.reason))}
           {...register("reason")}
         >
-          <option value="">Elige un motivo</option>
+          <option value="">{t("contact.reasonPlaceholder")}</option>
           {contactReasons.map((r) => (
+            // El valor que se envía sigue siendo el de siempre; lo que cambia es el texto que se ve
             <option key={r} value={r}>
-              {r}
+              {t(contactReasonKeys[r], { name: site.name })}
             </option>
           ))}
         </select>
       </Field>
 
-      <Field id="contact-message" label="Mensaje" error={errors.message?.message}>
+      <Field id="contact-message" label={t("contact.message")} error={tError(errors.message?.message)}>
         <textarea
           id="contact-message"
           rows={7}
@@ -182,7 +191,7 @@ export default function ContactForm() {
       {/* Campo trampa: oculto para las personas */}
       <div className="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden="true">
         <label>
-          No rellenar
+          {t("contact.honeypot")}
           <input tabIndex={-1} autoComplete="off" {...register("website")} />
         </label>
       </div>
@@ -197,29 +206,30 @@ export default function ContactForm() {
             {...register("consent")}
           />
           <span>
-            He leído la{" "}
+            {t("contact.consentA")}{" "}
             <Link to="/privacidad" className="text-azul underline">
-              política de privacidad
+              {t("contact.consentLink")}
             </Link>{" "}
-            y acepto que {site.name} use mis datos para responder a mi mensaje.
+            {t("contact.consentB", { name: site.name })}
           </span>
         </label>
         {errors.consent && (
           <p id="contact-consent-error" role="alert" className="mt-1 text-sm text-destructive">
-            {errors.consent.message}
+            {tError(errors.consent.message)}
           </p>
         )}
         <p className="mt-2 text-xs text-muted-foreground">
-          <strong>Responsable:</strong> {site.owner}. <strong>Finalidad:</strong> responder a tu
-          mensaje. <strong>Base legal:</strong> tu consentimiento. <strong>Destinatarios:</strong>{" "}
-          EmailJS, el servicio que envía el mensaje a nuestro correo. <strong>Derechos:</strong> puedes
-          acceder, rectificar o suprimir tus datos escribiéndonos.
+          <strong>{t("contact.legalControllerLabel")}</strong> {site.owner}.{" "}
+          <strong>{t("contact.legalPurposeLabel")}</strong> {t("contact.legalPurpose")}{" "}
+          <strong>{t("contact.legalBasisLabel")}</strong> {t("contact.legalBasis")}{" "}
+          <strong>{t("contact.legalRecipientsLabel")}</strong> {t("contact.legalRecipients")}{" "}
+          <strong>{t("contact.legalRightsLabel")}</strong> {t("contact.legalRights")}
         </p>
       </div>
 
       {sendError && (
         <p role="alert" className="text-sm text-destructive">
-          {sendError}{" "}
+          {t(sendError)}{" "}
           <a href={`mailto:${site.email}`} className="underline">
             {site.email}
           </a>
@@ -232,7 +242,7 @@ export default function ContactForm() {
         className="inline-flex items-center gap-2 bg-brand px-6 py-2.5 font-display text-lg font-bold uppercase italic tracking-wide text-white transition-colors hover:bg-azul disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Send size={18} aria-hidden="true" />
-        {isSubmitting ? "Enviando…" : "Enviar mensaje"}
+        {isSubmitting ? t("contact.sending") : t("contact.send")}
       </button>
     </form>
   )

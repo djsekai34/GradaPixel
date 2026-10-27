@@ -1,10 +1,12 @@
 import { useState } from "react"
 import { Play } from "lucide-react"
 import { useConsent } from "@/components/consents/consent-context"
+import { useT } from "@/components/language/useT"
 
 const YOUTUBE_ID = /^[\w-]{11}$/
 
 export default function VideoEmbed({ youtubeId, title }: { youtubeId: string; title: string }) {
+  const t = useT()
   const { consent, setPanel } = useConsent()
   const [clicked, setClicked] = useState(false)
 
@@ -22,15 +24,14 @@ export default function VideoEmbed({ youtubeId, title }: { youtubeId: string; ti
           className="inline-flex items-center gap-2 bg-brand px-5 py-2 font-display text-lg font-bold uppercase italic tracking-wide text-white transition-colors hover:bg-azul"
         >
           <Play size={18} aria-hidden="true" />
-          Cargar este vídeo
+          {t("video.load")}
         </button>
         <p className="max-w-md text-xs text-muted-foreground">
-          Este vídeo es de YouTube (Google). Al pulsar «Cargar este vídeo» aceptas que YouTube pueda
-          guardar cookies, solo para este vídeo. Para decidirlo de forma general, usa{" "}
+          {t("video.noticeA")}{" "}
           <button type="button" onClick={() => setPanel("settings")} className="underline">
-            Configurar cookies
+            {t("footer.cookieSettings")}
           </button>
-          .
+          {t("video.noticeB")}
         </p>
       </div>
     )

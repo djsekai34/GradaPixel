@@ -1,7 +1,18 @@
 import { FunctionsHttpError } from "@supabase/supabase-js"
+import type { Key } from "@/lib/i18n"
 import { supabase } from "@/lib/supabase"
 
-async function readError(e: unknown): Promise<string> {
+// Un fallo de la newsletter. Si es de la propia web, lleva la clave de su mensaje (para traducirlo);
+// si lo manda el servidor, lleva su texto tal cual.
+export class NewsletterError extends Error {
+  key: Key | null
+  constructor(message: string, key: Key | null = null) {
+    super(message)
+    this.key = key
+  }
+}
+
+async function toError(e: unknown): Promise<NewsletterError> {
   if (e instanceof FunctionsHttpError) {
     try {
       const body: unknown = await e.context.json()
@@ -11,19 +22,30 @@ async function readError(e: unknown): Promise<string> {
         "error" in body &&
         typeof body.error === "string"
       ) {
-        return body.error
+        return new NewsletterError(body.error)
       }
     } catch {
       // Sin detalle del servidor
     }
   }
-  return "No hemos podido completar la acción. Inténtalo de nuevo."
+  return new NewsletterError(
+    "No hemos podido completar la acción. Inténtalo de nuevo.",
+    "newsletter.err.generic"
+  )
 }
 
-async function call(fn: "newsletter" | "newsletter-notify", body: Record<string, unknown>): Promise<unknown> {
-  if (!supabase) throw new Error("La newsletter no está disponible ahora mismo.")
+async function call(
+  fn: "newsletter" | "newsletter-notify",
+  body: Record<string, unknown>
+): Promise<unknown> {
+  if (!supabase) {
+    throw new NewsletterError(
+      "La newsletter no está disponible ahora mismo.",
+      "newsletter.err.unavailable"
+    )
+  }
   const { data, error } = await supabase.functions.invoke(fn, { body })
-  if (error) throw new Error(await readError(error))
+  if (error) throw await toError(error)
   return data
 }
 
@@ -78,8 +100,13 @@ export async function fetchNewsletterInfo(articleId: string): Promise<Newsletter
   }
 }
 
-export async function sendArticleNewsletter(articleId: string): Promise<{ sent: number; failed: number }> {
+export async function sendArticleNewsletter(
+  articleId: string
+): Promise<{ sent: number; failed: number }> {
   const data = await call("newsletter-notify", { articleId })
-  const d = (typeof data === "object" && data !== null ? data : {}) as { sent?: unknown; failed?: unknown }
+  const d = (typeof data === "object" && data !== null ? data : {}) as {
+    sent?: unknown
+    failed?: unknown
+  }
   return { sent: Number(d.sent ?? 0), failed: Number(d.failed ?? 0) }
 }

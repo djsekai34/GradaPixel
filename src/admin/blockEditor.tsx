@@ -1,15 +1,17 @@
-import { useId, type ReactNode } from "react"
-import TweetEmbed from "@/components/articles/TweetEmbed"
-import { isHtmlEmpty } from "@/lib/richtext"
-import { isTableEmpty } from "@/lib/table"
-import { parseTweetUrl } from "@/lib/tweet"
-import { parseYoutubeId, safeUrl, YOUTUBE_ID } from "@/lib/url"
-import type { EditorBlock } from "./blocks"
-import CreditFields from "./creditFields"
-import MediaUpload from "./mediaupload"
-import RichTextEditor from "./RichTextEditor"
-import TableEditor from "./TableEditor"
-import { buttonClass, dangerButtonClass, inputClass } from "./ui"
+import { useId, type ReactNode } from "react";
+import TweetEmbed from "@/components/articles/TweetEmbed";
+import { isHtmlEmpty } from "@/lib/richtext";
+import { isTableEmpty } from "@/lib/table";
+import { parseTweetUrl } from "@/lib/tweet";
+import { parseYoutubeId, safeUrl, YOUTUBE_ID } from "@/lib/url";
+import type { EditorBlock } from "./blocks";
+import CreditFields from "./creditFields";
+import MediaUpload from "./mediaupload";
+import RichTextEditor from "./RichTextEditor";
+import TableEditor from "./TableEditor";
+import { buttonClass, dangerButtonClass, inputClass } from "./ui";
+import { isLineupEmpty } from "@/lib/lineup";
+import LineupEditor from "./LineupEditor";
 
 const labels: Record<EditorBlock["type"], string> = {
   paragraph: "Párrafo",
@@ -21,9 +23,18 @@ const labels: Record<EditorBlock["type"], string> = {
   "upload-video": "Vídeo propio",
   table: "Tabla",
   tweet: "Tuit de X",
-}
+  lineup: "Alineación",
+};
 
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+function Field({
+  id,
+  label,
+  children,
+}: {
+  id: string;
+  label: string;
+  children: ReactNode;
+}) {
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-bold">
@@ -31,26 +42,30 @@ function Field({ id, label, children }: { id: string; label: string; children: R
       </label>
       {children}
     </div>
-  )
+  );
 }
 
 function hasContent(b: EditorBlock): boolean {
-  if (b.type === "richtext") return !isHtmlEmpty(b.html)
-  if (b.type === "table") return !isTableEmpty(b.rows)
-  if (b.type === "tweet") return b.url.trim() !== ""
-  if ("text" in b) return b.text.trim() !== ""
-  if ("src" in b) return b.src !== ""
-  return b.youtubeId !== ""
+  if (b.type === "richtext") return !isHtmlEmpty(b.html);
+  if (b.type === "table") return !isTableEmpty(b.rows);
+  if (b.type === "tweet") return b.url.trim() !== "";
+  if ("text" in b) return b.text.trim() !== "";
+  if ("src" in b) return b.src !== "";
+  if (b.type === "lineup") return !isLineupEmpty(b.lineup);
+  return b.youtubeId !== "";
 }
 
 interface Props {
-  block: EditorBlock
-  index: number
-  isFirst: boolean
-  isLast: boolean
-  onChange: (block: EditorBlock) => void
-  onMove: (direction: -1 | 1) => void
-  onRemove: () => void
+  block: EditorBlock;
+  index: number;
+  isFirst: boolean;
+  isLast: boolean;
+  onChange: (block: EditorBlock) => void;
+  onMove: (direction: -1 | 1) => void;
+  onRemove: () => void;
+    nextIsLineup?: boolean // si el bloque de debajo es otra alineación
+  pairedWithPrev?: boolean // si esta alineación ya se ve junto a la de arriba
+  onAddPair?: () => void // añade otra alineación justo debajo, al lado de esta
 }
 
 export default function BlockEditor({
@@ -58,12 +73,15 @@ export default function BlockEditor({
   index,
   isFirst,
   isLast,
+  nextIsLineup = false,
+  pairedWithPrev = false,
+  onAddPair,
   onChange,
   onMove,
   onRemove,
 }: Props) {
-  const uid = useId()
-  let body: ReactNode = null
+  const uid = useId();
+  let body: ReactNode = null;
 
   switch (block.type) {
     case "paragraph":
@@ -77,8 +95,8 @@ export default function BlockEditor({
             className={inputClass}
           />
         </Field>
-      )
-      break
+      );
+      break;
 
     case "richtext":
       body = (
@@ -87,8 +105,8 @@ export default function BlockEditor({
           value={block.html}
           onChange={(html) => onChange({ ...block, html })}
         />
-      )
-      break
+      );
+      break;
 
     case "heading":
       body = (
@@ -101,8 +119,8 @@ export default function BlockEditor({
             className={inputClass}
           />
         </Field>
-      )
-      break
+      );
+      break;
 
     case "quote":
       body = (
@@ -126,16 +144,22 @@ export default function BlockEditor({
             />
           </Field>
         </div>
-      )
-      break
+      );
+      break;
 
     case "image": {
-      const preview = safeUrl(block.src)
+      const preview = safeUrl(block.src);
       body = (
         <div className="space-y-3">
           {preview && <img src={preview} alt="" className="max-h-48 w-auto" />}
-          <MediaUpload kind="image" onUploaded={(url) => onChange({ ...block, src: url })} />
-          <Field id={`${uid}-src`} label="O pega la dirección de una imagen (https://…)">
+          <MediaUpload
+            kind="image"
+            onUploaded={(url) => onChange({ ...block, src: url })}
+          />
+          <Field
+            id={`${uid}-src`}
+            label="O pega la dirección de una imagen (https://…)"
+          >
             <input
               id={`${uid}-src`}
               value={block.src}
@@ -143,7 +167,10 @@ export default function BlockEditor({
               className={inputClass}
             />
           </Field>
-          <Field id={`${uid}-alt`} label="Descripción de la imagen (obligatoria, para accesibilidad)">
+          <Field
+            id={`${uid}-alt`}
+            label="Descripción de la imagen (obligatoria, para accesibilidad)"
+          >
             <input
               id={`${uid}-alt`}
               value={block.alt}
@@ -169,16 +196,21 @@ export default function BlockEditor({
               platform: block.creditPlatform ?? "auto",
             }}
             onChange={(v) =>
-              onChange({ ...block, credit: v.text, creditUrl: v.url, creditPlatform: v.platform })
+              onChange({
+                ...block,
+                credit: v.text,
+                creditUrl: v.url,
+                creditPlatform: v.platform,
+              })
             }
           />
         </div>
-      )
-      break
+      );
+      break;
     }
 
     case "video": {
-      const valid = YOUTUBE_ID.test(block.youtubeId)
+      const valid = YOUTUBE_ID.test(block.youtubeId);
       body = (
         <div className="space-y-3">
           <Field id={`${uid}-yt`} label="Enlace del vídeo de YouTube">
@@ -187,14 +219,19 @@ export default function BlockEditor({
               value={block.youtubeId}
               placeholder="https://www.youtube.com/watch?v=…"
               onChange={(e) => {
-                const raw = e.target.value
-                onChange({ ...block, youtubeId: parseYoutubeId(raw) ?? raw.trim() })
+                const raw = e.target.value;
+                onChange({
+                  ...block,
+                  youtubeId: parseYoutubeId(raw) ?? raw.trim(),
+                });
               }}
               className={inputClass}
             />
           </Field>
           {block.youtubeId !== "" && (
-            <p className={`text-sm ${valid ? "text-muted-foreground" : "text-destructive"}`}>
+            <p
+              className={`text-sm ${valid ? "text-muted-foreground" : "text-destructive"}`}
+            >
               {valid
                 ? `Vídeo reconocido (${block.youtubeId}).`
                 : "No reconozco este enlace. Pega el enlace completo del vídeo."}
@@ -213,7 +250,10 @@ export default function BlockEditor({
               />
             </div>
           )}
-          <Field id={`${uid}-title`} label="Título del vídeo (para accesibilidad)">
+          <Field
+            id={`${uid}-title`}
+            label="Título del vídeo (para accesibilidad)"
+          >
             <input
               id={`${uid}-title`}
               value={block.title}
@@ -232,17 +272,30 @@ export default function BlockEditor({
             />
           </Field>
         </div>
-      )
-      break
+      );
+      break;
     }
 
     case "upload-video": {
-      const preview = safeUrl(block.src)
+      const preview = safeUrl(block.src);
       body = (
         <div className="space-y-3">
-          {preview && <video src={preview} controls preload="metadata" className="max-h-64 w-auto" />}
-          <MediaUpload kind="video" onUploaded={(url) => onChange({ ...block, src: url })} />
-          <Field id={`${uid}-title`} label="Título del vídeo (para accesibilidad)">
+          {preview && (
+            <video
+              src={preview}
+              controls
+              preload="metadata"
+              className="max-h-64 w-auto"
+            />
+          )}
+          <MediaUpload
+            kind="video"
+            onUploaded={(url) => onChange({ ...block, src: url })}
+          />
+          <Field
+            id={`${uid}-title`}
+            label="Título del vídeo (para accesibilidad)"
+          >
             <input
               id={`${uid}-title`}
               value={block.title}
@@ -261,21 +314,32 @@ export default function BlockEditor({
             />
           </Field>
         </div>
-      )
-      break
+      );
+      break;
     }
 
     case "table":
       body = (
         <TableEditor
-          value={{ header: block.header, rows: block.rows, caption: block.caption ?? "" }}
-          onChange={(v) => onChange({ ...block, header: v.header, rows: v.rows, caption: v.caption })}
+          value={{
+            header: block.header,
+            rows: block.rows,
+            caption: block.caption ?? "",
+          }}
+          onChange={(v) =>
+            onChange({
+              ...block,
+              header: v.header,
+              rows: v.rows,
+              caption: v.caption,
+            })
+          }
         />
-      )
-      break
+      );
+      break;
 
     case "tweet": {
-      const tweet = parseTweetUrl(block.url)
+      const tweet = parseTweetUrl(block.url);
       body = (
         <div className="space-y-3">
           <Field id={`${uid}-tweet`} label="Enlace del tuit">
@@ -288,7 +352,9 @@ export default function BlockEditor({
             />
           </Field>
           {block.url.trim() !== "" && (
-            <p className={`text-sm ${tweet ? "text-muted-foreground" : "text-destructive"}`}>
+            <p
+              className={`text-sm ${tweet ? "text-muted-foreground" : "text-destructive"}`}
+            >
               {tweet
                 ? `Tuit reconocido: @${tweet.user}.`
                 : "No reconozco este enlace. Pega el enlace completo del tuit, con el formato https://x.com/usuario/status/123…"}
@@ -309,9 +375,60 @@ export default function BlockEditor({
             />
           </Field>
         </div>
+      );
+      break;
+    }
+        case "lineup":
+      body = (
+        <div className="space-y-4">
+          <div className="space-y-2 border border-border bg-muted/30 p-3">
+            {pairedWithPrev ? (
+              <p className="text-sm">
+                Esta alineación se ve <strong>junto a la de arriba</strong>, una al lado de la otra.
+              </p>
+            ) : (
+              <>
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={block.pairWithNext === true}
+                    onChange={(e) => onChange({ ...block, pairWithNext: e.target.checked })}
+                    className="mt-0.5 size-4 shrink-0 accent-azul"
+                  />
+                  <span>
+                    <strong>Mostrar junto a la siguiente alineación</strong> (una al lado de la otra)
+                  </span>
+                </label>
+
+                {block.pairWithNext && nextIsLineup && (
+                  <p className="text-xs text-muted-foreground">
+                    Se verá junto a la alineación del bloque de abajo. En el móvil se ven una debajo de la
+                    otra.
+                  </p>
+                )}
+                {block.pairWithNext && !nextIsLineup && (
+                  <p role="alert" className="text-xs text-destructive">
+                    Ahora mismo no hay otra alineación justo debajo, así que esta se verá sola.
+                  </p>
+                )}
+
+                {onAddPair && !nextIsLineup && (
+                  <button type="button" onClick={onAddPair} className={buttonClass}>
+                    + Añadir otra alineación al lado
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          <LineupEditor
+            value={block.lineup}
+            sourceId={block.sourceId ?? null}
+            onChange={(lineup, sourceId) => onChange({ ...block, lineup, sourceId: sourceId ?? undefined })}
+          />
+        </div>
       )
       break
-    }
   }
 
   return (
@@ -342,7 +459,11 @@ export default function BlockEditor({
           <button
             type="button"
             onClick={() => {
-              if (!hasContent(block) || window.confirm("¿Eliminar este bloque?")) onRemove()
+              if (
+                !hasContent(block) ||
+                window.confirm("¿Eliminar este bloque?")
+              )
+                onRemove();
             }}
             aria-label={`Eliminar el bloque ${index + 1}`}
             className={dangerButtonClass}
@@ -353,5 +474,5 @@ export default function BlockEditor({
       </div>
       {body}
     </li>
-  )
+  );
 }

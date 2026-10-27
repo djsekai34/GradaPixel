@@ -1,10 +1,14 @@
 import { useId, useState, type FormEvent } from "react"
 import { useMutation } from "@tanstack/react-query"
+import { useT } from "@/components/language/useT"
+import { errorText } from "@/components/newsletter/error-text"
 import NewsletterForm from "@/components/newsletter/NewsletterForm"
-import { requestUnsubscribeLink } from "@/lib/newsletter"
 import { fieldClass } from "@/lib/form-styles"
+import { requestUnsubscribeLink } from "@/lib/newsletter"
+import { site } from "@/lib/site"
 
 function UnsubscribeRequest() {
+  const t = useT()
   const uid = useId()
   const [email, setEmail] = useState("")
   const mutation = useMutation({ mutationFn: () => requestUnsubscribeLink(email.trim()) })
@@ -17,8 +21,7 @@ function UnsubscribeRequest() {
   if (mutation.isSuccess) {
     return (
       <p role="status" className="border border-azul bg-azul/10 p-4 text-sm">
-        Si ese correo está suscrito, te hemos enviado un enlace para darte de baja. Revisa también
-        la carpeta de spam.
+        {t("newsletter.unsubscribeSent")}
       </p>
     )
   }
@@ -27,7 +30,7 @@ function UnsubscribeRequest() {
     <form onSubmit={onSubmit} className="space-y-3">
       <div>
         <label htmlFor={`${uid}-email`} className="mb-1 block text-sm font-bold">
-          Tu correo
+          {t("newsletter.yourEmail")}
         </label>
         <input
           id={`${uid}-email`}
@@ -36,12 +39,13 @@ function UnsubscribeRequest() {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className={fieldClass}        />
+          className={fieldClass}
+        />
       </div>
 
       {mutation.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {mutation.error instanceof Error ? mutation.error.message : "No se ha podido enviar el enlace."}
+          {errorText(mutation.error, t, "newsletter.err.unsubscribeLink")}
         </p>
       )}
 
@@ -50,45 +54,39 @@ function UnsubscribeRequest() {
         disabled={email.trim() === "" || mutation.isPending}
         className="border border-foreground px-5 py-2 font-display text-base font-bold uppercase italic tracking-wide transition-colors hover:bg-foreground hover:text-background disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {mutation.isPending ? "Enviando…" : "Enviarme el enlace de baja"}
+        {mutation.isPending ? t("newsletter.sending") : t("newsletter.sendUnsubscribeLink")}
       </button>
     </form>
   )
 }
 
 export default function NewsletterPage() {
+  const t = useT()
+
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
-      <title>Newsletter | Grada Pixel</title>
-      <meta name="description" content="Recibe un correo cada vez que publiquemos un artículo nuevo." />
+      <title>{t("newsletter.pageTitle", { name: site.name })}</title>
+      <meta name="description" content={t("newsletter.metaDescription")} />
 
       <h1 className="font-display text-4xl font-bold italic uppercase leading-none md:text-6xl">
-        News<span className="text-azul">letter</span>
+        {t("newsletter.h1a")}
+        <span className="text-azul">{t("newsletter.h1b")}</span>
       </h1>
-      <p className="mt-4 font-serif text-lg text-muted-foreground">
-        Recibe un correo cuando publiquemos un artículo nuevo. Sin spam, y puedes darte de baja cuando
-        quieras.
-      </p>
+      <p className="mt-4 font-serif text-lg text-muted-foreground">{t("newsletter.intro")}</p>
 
       <section aria-labelledby="subscribe-title" className="mt-10 max-w-md">
         <h2 id="subscribe-title" className="font-display text-2xl font-bold italic uppercase">
-          Suscribirme
+          {t("newsletter.subscribeTitle")}
         </h2>
-        <p className="mb-4 mt-1 text-sm text-muted-foreground">
-          ¿Te diste de baja y quieres volver? Suscríbete otra vez aquí. Te pediremos confirmar de nuevo
-          tu correo.
-        </p>
+        <p className="mb-4 mt-1 text-sm text-muted-foreground">{t("newsletter.subscribeHint")}</p>
         <NewsletterForm />
       </section>
 
       <section aria-labelledby="unsubscribe-title" className="mt-12 max-w-md border-t border-border pt-8">
         <h2 id="unsubscribe-title" className="font-display text-2xl font-bold italic uppercase">
-          Darme de baja
+          {t("newsletter.unsubscribeTitle")}
         </h2>
-        <p className="mb-4 mt-1 text-sm text-muted-foreground">
-          Escribe tu correo y te enviaremos un enlace para confirmar la baja. También encontrarás un
-          enlace de baja al final de cada correo que te enviemos.
-        </p>
+        <p className="mb-4 mt-1 text-sm text-muted-foreground">{t("newsletter.unsubscribeHint")}</p>
         <UnsubscribeRequest />
       </section>
     </main>

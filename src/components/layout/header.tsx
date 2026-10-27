@@ -3,6 +3,8 @@ import { Link, NavLink, useLocation } from "react-router-dom"
 import { useCategories } from "@/lib/queries"
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler"
 import Logo from "./logo"
+import SearchButton from "@/components/search/SearchButton"
+import LanguageToggle from "@/components/language/LanguageToggle"
 
 export default function Header() {
   const { data } = useCategories()
@@ -27,7 +29,8 @@ export default function Header() {
     <header className="border-b border-border bg-background text-foreground">
       <div className="relative mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-4">
         <AnimatedThemeToggler className="absolute right-4 top-4 text-foreground" />
-
+        <SearchButton className="absolute left-4 top-4" />
+                <LanguageToggle className="absolute right-16 top-4" />
         <Link to="/" aria-label="Grada Pixel, inicio">
           <Logo className="h-16 w-auto md:h-24" />
         </Link>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { useConsent } from "./consent-context"
+import { useT } from "@/components/language/useT"
 import Logo from "@/components/layout/logo"
 
 // Los tres botones comparten estilo a propósito: rechazar pesa lo mismo que aceptar
@@ -8,8 +9,10 @@ const buttonClass =
   "border border-foreground px-4 py-2 font-display text-base font-bold uppercase italic tracking-wide transition-colors hover:bg-foreground hover:text-background"
 
 function Settings() {
+  const t = useT()
   const { consent, save, setPanel } = useConsent()
-  const [videos, setVideos] = useState(consent?.videos ?? false)
+  // El valor se sigue llamando «videos» por dentro, pero ahora cubre todo el contenido externo
+  const [external, setExternal] = useState(consent?.videos ?? false)
 
   return (
     <>
@@ -24,11 +27,8 @@ function Settings() {
               className="mt-1 size-4 accent-azul"
             />
             <label htmlFor="cookies-necessary" className="text-sm">
-              <span className="block font-bold">Necesarias (siempre activas)</span>
-              <span className="text-muted-foreground">
-                Guardan tu modo claro u oscuro, tus tus votos, tus ajustes de accesibilidad, que hayas cerrado el aviso de la newsletter y esta misma elección. La web no
-                funciona bien sin ellas y no recogen datos para publicidad.
-              </span>
+              <span className="block font-bold">{t("cookies.necessaryTitle")}</span>
+              <span className="text-muted-foreground">{t("cookies.necessaryText")}</span>
             </label>
           </div>
         </div>
@@ -36,32 +36,29 @@ function Settings() {
         <div className="border border-border p-4">
           <div className="flex items-start gap-3">
             <input
-              id="cookies-videos"
+              id="cookies-external"
               type="checkbox"
-              checked={videos}
-              onChange={(e) => setVideos(e.target.checked)}
+              checked={external}
+              onChange={(e) => setExternal(e.target.checked)}
               className="mt-1 size-4 accent-azul"
             />
-            <label htmlFor="cookies-videos" className="text-sm">
-              <span className="block font-bold">Contenido externo (YouTube y X)</span>
-              <span className="text-muted-foreground">
-                Permite reproducir vídeos incrustados. YouTube (Google) vídeos de YouTube 
-                y tuits de X, que pueden guardar cookies de Google y de X.
-              </span>
+            <label htmlFor="cookies-external" className="text-sm">
+              <span className="block font-bold">{t("cookies.externalTitle")}</span>
+              <span className="text-muted-foreground">{t("cookies.externalText")}</span>
             </label>
           </div>
         </div>
       </div>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <button type="button" onClick={() => save(videos)} className={buttonClass}>
-          Guardar mi elección
+        <button type="button" onClick={() => save(external)} className={buttonClass}>
+          {t("cookies.saveChoice")}
         </button>
         <button type="button" onClick={() => save(false)} className={buttonClass}>
-          Rechazar todo
+          {t("cookies.rejectAll")}
         </button>
         <button type="button" onClick={() => save(true)} className={buttonClass}>
-          Aceptar todo
+          {t("cookies.acceptAll")}
         </button>
         {consent && (
           <button
@@ -69,7 +66,7 @@ function Settings() {
             onClick={() => setPanel("closed")}
             className="px-2 py-2 text-sm text-muted-foreground underline hover:text-foreground"
           >
-            Cancelar
+            {t("cookies.cancel")}
           </button>
         )}
       </div>
@@ -78,6 +75,7 @@ function Settings() {
 }
 
 export default function CookieBanner() {
+  const t = useT()
   const { panel, save, setPanel } = useConsent()
   const ref = useRef<HTMLDivElement>(null)
 
@@ -101,30 +99,28 @@ export default function CookieBanner() {
         <div className="flex items-center gap-3">
           <Logo className="h-12 w-auto shrink-0 md:h-14" />
           <h2 id="cookie-title" className="font-display text-2xl font-bold italic uppercase">
-            Tu <span className="text-azul">privacidad</span>
+            {t("cookies.titleA")} <span className="text-azul">{t("cookies.titleB")}</span>
           </h2>
         </div>
 
         {panel === "banner" ? (
           <>
             <p className="mt-3 text-sm text-muted-foreground">
-              Usamos almacenamiento propio imprescindible para que la web funcione. Con tu permiso,
-              también cargamos vídeos de YouTube, que pueden guardar cookies de Google. Puedes
-              aceptar, rechazar o elegir. Más información en nuestra{" "}
+              {t("cookies.bannerText")}{" "}
               <Link to="/cookies" className="text-azul underline">
-                política de cookies
+                {t("cookies.policyLink")}
               </Link>
               .
             </p>
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               <button type="button" onClick={() => save(true)} className={buttonClass}>
-                Aceptar todo
+                {t("cookies.acceptAll")}
               </button>
               <button type="button" onClick={() => save(false)} className={buttonClass}>
-                Rechazar todo
+                {t("cookies.rejectAll")}
               </button>
               <button type="button" onClick={() => setPanel("settings")} className={buttonClass}>
-                Configurar
+                {t("cookies.configure")}
               </button>
             </div>
           </>

@@ -25,6 +25,7 @@ export interface Category {
   name: string
   color: CategoryColor
   sortOrder: number
+    nameEn: string | null
 }
 
 export function isCategoryColor(value: unknown): value is CategoryColor {

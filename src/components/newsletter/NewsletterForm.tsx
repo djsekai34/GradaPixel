@@ -1,9 +1,11 @@
 import { useId, useState, type FormEvent } from "react"
 import { Link } from "react-router-dom"
 import { useMutation } from "@tanstack/react-query"
+import { useT } from "@/components/language/useT"
+import { fieldClass } from "@/lib/form-styles"
 import { subscribe } from "@/lib/newsletter"
 import { site } from "@/lib/site"
-import { fieldClass } from "@/lib/form-styles"
+import { errorText } from "./error-text"
 
 interface Props {
   onSubscribed?: () => void
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export default function NewsletterForm({ onSubscribed, onNavigate }: Props) {
+  const t = useT()
   const uid = useId()
   const [email, setEmail] = useState("")
   const [consent, setConsent] = useState(false)
@@ -29,10 +32,9 @@ export default function NewsletterForm({ onSubscribed, onNavigate }: Props) {
   if (mutation.isSuccess) {
     return (
       <div role="status" className="border border-azul bg-azul/10 p-4 text-sm">
-        <p className="font-bold">¡Casi listo!</p>
+        <p className="font-bold">{t("newsletter.almostReady")}</p>
         <p className="mt-1">
-          Te hemos enviado un correo a <strong>{email.trim()}</strong> para confirmar tu suscripción.
-          Revisa también la carpeta de spam. Hasta que confirmes, no recibirás nada.
+          {t("newsletter.checkEmailA")} <strong>{email.trim()}</strong> {t("newsletter.checkEmailB")}
         </p>
       </div>
     )
@@ -42,7 +44,7 @@ export default function NewsletterForm({ onSubscribed, onNavigate }: Props) {
     <form onSubmit={onSubmit} className="space-y-3">
       <div>
         <label htmlFor={`${uid}-email`} className="mb-1 block text-sm font-bold">
-          Tu correo
+          {t("newsletter.yourEmail")}
         </label>
         <input
           id={`${uid}-email`}
@@ -51,12 +53,13 @@ export default function NewsletterForm({ onSubscribed, onNavigate }: Props) {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className={fieldClass}        />
+          className={fieldClass}
+        />
       </div>
 
       <div className="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden="true">
         <label>
-          No rellenar
+          {t("newsletter.honeypot")}
           <input
             tabIndex={-1}
             autoComplete="off"
@@ -74,11 +77,12 @@ export default function NewsletterForm({ onSubscribed, onNavigate }: Props) {
           className="mt-0.5 size-4 shrink-0 accent-azul"
         />
         <span>
-          Acepto recibir por correo avisos de nuevos artículos. <strong>Responsable:</strong>{" "}
-          {site.owner}. <strong>Finalidad:</strong> enviarte la newsletter. <strong>Base legal:</strong>{" "}
-          tu consentimiento; puedes darte de baja cuando quieras. Más información en la{" "}
+          {t("newsletter.consent")} <strong>{t("newsletter.controllerLabel")}</strong> {site.owner}.{" "}
+          <strong>{t("newsletter.purposeLabel")}</strong> {t("newsletter.purpose")}{" "}
+          <strong>{t("newsletter.basisLabel")}</strong> {t("newsletter.basis")}{" "}
+          {t("newsletter.moreInfo")}{" "}
           <Link to="/privacidad" onClick={onNavigate} className="text-azul underline">
-            política de privacidad
+            {t("newsletter.privacyLink")}
           </Link>
           .
         </span>
@@ -86,9 +90,7 @@ export default function NewsletterForm({ onSubscribed, onNavigate }: Props) {
 
       {mutation.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {mutation.error instanceof Error
-            ? mutation.error.message
-            : "No hemos podido completar la suscripción."}
+          {errorText(mutation.error, t, "newsletter.err.subscribe")}
         </p>
       )}
 
@@ -97,7 +99,7 @@ export default function NewsletterForm({ onSubscribed, onNavigate }: Props) {
         disabled={!consent || email.trim() === "" || mutation.isPending}
         className="bg-brand px-5 py-2 font-display text-base font-bold uppercase italic tracking-wide text-white transition-colors hover:bg-azul disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {mutation.isPending ? "Enviando…" : "Suscribirme"}
+        {mutation.isPending ? t("newsletter.sending") : t("newsletter.subscribe")}
       </button>
     </form>
   )

@@ -4,6 +4,7 @@ import AdminLayout from "./adminLayout"
 import ArticleEditorPage from "./ArticleEditorPage"
 import ArticlesAdmin from "./articlesAdmin"
 import IconsAdmin from "./IconsAdmin"
+import LineupsAdmin from "./LineupsAdmin"
 import LoginPage from "./loginPage"
 import RequireAdmin from "./requireAdmin"
 import SectionsAdmin from "./SectionsAdmin"
@@ -19,6 +20,7 @@ export default function AdminRoutes() {
           <Route path="articulos/:id" element={<ArticleEditorPage />} />
           <Route path="secciones" element={<SectionsAdmin />} />
           <Route path="iconos" element={<IconsAdmin />} />
+          <Route path="alineaciones" element={<LineupsAdmin />} />
           <Route path="*" element={<PageMessage title="No encontrado" />} />
         </Route>
       </Route>

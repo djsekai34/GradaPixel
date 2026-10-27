@@ -11,8 +11,10 @@ import TermsPage from "@/pages/termsPage"
 import ContactPage from "@/pages/contactPage"
 import NewsletterPage from "@/pages/NewsletterPage"
 import NewsletterTokenPage from "@/pages/NewsletterTokenPage"
+import NotFoundPage from "@/pages/NotFoundPage"
 
-// El panel de administración y la vista previa se cargan aparte: los lectores no descargan ese código
+// El panel de administración y la vista previa se cargan aparte:
+// los lectores no descargan ese código.
 const AdminRoutes = lazy(() => import("@/admin/adminRoutes"))
 const ArticlePreviewPage = lazy(() => import("@/admin/ArticlePreviewPage"))
 
@@ -28,8 +30,14 @@ export default function App() {
         <Route path="/terminos" element={<TermsPage />} />
         <Route path="/contacto" element={<ContactPage />} />
         <Route path="/newsletter" element={<NewsletterPage />} />
-        <Route path="/newsletter/confirmar" element={<NewsletterTokenPage mode="confirm" />} />
-        <Route path="/newsletter/baja" element={<NewsletterTokenPage mode="unsubscribe" />} />
+        <Route
+          path="/newsletter/confirmar"
+          element={<NewsletterTokenPage mode="confirm" />}
+        />
+        <Route
+          path="/newsletter/baja"
+          element={<NewsletterTokenPage mode="unsubscribe" />}
+        />
         <Route
           path="/vista-previa"
           element={
@@ -38,7 +46,12 @@ export default function App() {
             </Suspense>
           }
         />
+
+        {/* Última ruta pública: página no encontrada */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
+
+      {/* Panel de administración independiente */}
       <Route
         path="/admin/*"
         element={

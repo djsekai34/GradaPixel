@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react"
 import { ExternalLink } from "lucide-react"
 import { SiX } from "react-icons/si"
 import { useConsent } from "@/components/consents/consent-context"
+import { useLanguage } from "@/components/language/language-context"
+import { useT } from "@/components/language/useT"
 import { parseTweetUrl } from "@/lib/tweet"
 
 interface TwitterApi {
@@ -21,7 +23,7 @@ declare global {
   }
 }
 
-const SCRIPT_URL = "https://platform.x.com/widgets.js"
+const SCRIPT_URL = "https://platform.twitter.com/widgets.js"
 let loader: Promise<TwitterApi> | null = null
 
 // El script de X se descarga una sola vez, y solo cuando alguien quiere ver un tuit
@@ -36,7 +38,7 @@ function loadWidgets(): Promise<TwitterApi> {
 
     function whenLoaded() {
       const api = window.twttr
-      if (api?.ready) api.ready((t) => resolve(t))
+      if (api?.ready) api.ready((tw) => resolve(tw))
       else if (api?.widgets) resolve(api)
       else {
         loader = null
@@ -60,6 +62,8 @@ function loadWidgets(): Promise<TwitterApi> {
 }
 
 export default function TweetEmbed({ url }: { url: string }) {
+  const t = useT()
+  const { lang } = useLanguage()
   const tweet = parseTweetUrl(url)
   const { consent, setPanel } = useConsent()
   const [clicked, setClicked] = useState(false)
@@ -82,7 +86,7 @@ export default function TweetEmbed({ url }: { url: string }) {
           dnt: true, // X no usa este tuit para anuncios ni sugerencias personalizadas
           conversation: "none", // sin el hilo de respuestas
           align: "center",
-          lang: "es",
+          lang, // el tuit se ve en el idioma que ha elegido el visitante
         })
       })
       .then((el) => {
@@ -100,7 +104,7 @@ export default function TweetEmbed({ url }: { url: string }) {
       cancelled = true
       target.replaceChildren()
     }
-  }, [allowed, tweetId])
+  }, [allowed, tweetId, lang])
 
   if (!tweet) return null
 
@@ -112,8 +116,8 @@ export default function TweetEmbed({ url }: { url: string }) {
       className="inline-flex items-center gap-1.5 text-sm text-azul underline underline-offset-2"
     >
       <ExternalLink size={14} aria-hidden="true" />
-      Ver el tuit en X
-      <span className="sr-only"> (se abre en una pestaña nueva)</span>
+      {t("tweet.view")}
+      <span className="sr-only"> {t("tweet.newTab")}</span>
     </a>
   )
 
@@ -121,21 +125,22 @@ export default function TweetEmbed({ url }: { url: string }) {
     return (
       <div className="flex flex-col items-center gap-3 border border-border bg-card p-5 text-center">
         <SiX className="size-6" aria-hidden="true" />
-        <p className="font-display text-xl font-bold italic uppercase">Tuit de @{tweet.user}</p>
+        <p className="font-display text-xl font-bold italic uppercase">
+          {t("tweet.by", { user: tweet.user })}
+        </p>
         <button
           type="button"
           onClick={() => setClicked(true)}
           className="bg-brand px-5 py-2 font-display text-lg font-bold uppercase italic tracking-wide text-white transition-colors hover:bg-azul"
         >
-          Cargar el tuit aquí
+          {t("tweet.load")}
         </button>
         <p className="max-w-md text-xs text-muted-foreground">
-          Este contenido es de X. Al pulsar «Cargar el tuit aquí» aceptas que X pueda guardar cookies
-          en tu dispositivo, solo para este tuit. Para decidirlo de forma general, usa{" "}
+          {t("tweet.noticeA")}{" "}
           <button type="button" onClick={() => setPanel("settings")} className="underline">
-            Configurar cookies
+            {t("footer.cookieSettings")}
           </button>
-          .
+          {t("tweet.noticeB")}
         </p>
         {link}
       </div>
@@ -147,12 +152,12 @@ export default function TweetEmbed({ url }: { url: string }) {
       <div ref={targetRef} className="flex justify-center" />
       {status === "loading" && (
         <p role="status" className="text-center text-sm text-muted-foreground">
-          Cargando el tuit…
+          {t("tweet.loading")}
         </p>
       )}
       {status === "error" && (
         <p className="text-center text-sm text-muted-foreground">
-          No se ha podido cargar el tuit (puede que ya no exista). {link}
+          {t("tweet.error")} {link}
         </p>
       )}
     </div>

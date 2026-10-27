@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { Accessibility, Minus, Plus, RotateCcw, X } from "lucide-react"
+import { useT } from "@/components/language/useT"
 import {
   A11Y_DEFAULTS,
   TEXT_SCALES,
@@ -53,6 +54,7 @@ const stepButton =
   "inline-flex size-10 items-center justify-center border border-border transition-colors hover:border-azul disabled:cursor-not-allowed disabled:opacity-40"
 
 export default function AccessibilityWidget() {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [settings, setSettings] = useState<A11ySettings>(loadA11y)
   const panelId = useId()
@@ -116,7 +118,8 @@ export default function AccessibilityWidget() {
         >
           <div className="flex items-center justify-between gap-2">
             <h2 id={titleId} className="font-display text-2xl font-bold italic uppercase leading-none">
-              Accesibi<span className="text-azul">lidad</span>
+              {t("a11y.titleA")}
+              <span className="text-azul">{t("a11y.titleB")}</span>
             </h2>
             <button
               type="button"
@@ -124,7 +127,7 @@ export default function AccessibilityWidget() {
                 setOpen(false)
                 buttonRef.current?.focus()
               }}
-              aria-label="Cerrar las opciones de accesibilidad"
+              aria-label={t("a11y.close")}
               className={stepButton}
             >
               <X size={18} aria-hidden="true" />
@@ -133,11 +136,11 @@ export default function AccessibilityWidget() {
 
           <div className="mt-4 space-y-2">
             <div className="border border-border p-3">
-              <p className="text-sm font-bold">Tamaño del texto</p>
+              <p className="text-sm font-bold">{t("a11y.textSize")}</p>
               <div className="mt-2 flex items-center gap-2">
                 <button
                   type="button"
-                  aria-label="Reducir el tamaño del texto"
+                  aria-label={t("a11y.smaller")}
                   disabled={settings.textScale === 0}
                   onClick={() => update("textScale", Math.max(0, settings.textScale - 1))}
                   className={stepButton}
@@ -149,7 +152,7 @@ export default function AccessibilityWidget() {
                 </p>
                 <button
                   type="button"
-                  aria-label="Aumentar el tamaño del texto"
+                  aria-label={t("a11y.larger")}
                   disabled={settings.textScale === maxScale}
                   onClick={() => update("textScale", Math.min(maxScale, settings.textScale + 1))}
                   className={stepButton}
@@ -160,32 +163,32 @@ export default function AccessibilityWidget() {
             </div>
 
             <Switch
-              label="Contraste alto"
-              hint="Negro y blanco puros, bordes marcados."
+              label={t("a11y.contrast")}
+              hint={t("a11y.contrastHint")}
               checked={settings.contrast === "high"}
               onChange={(v) => update("contrast", v ? "high" : "normal")}
             />
             <Switch
-              label="Fuente más legible"
-              hint="Letra pensada para leer mejor, sin cursivas ni mayúsculas."
+              label={t("a11y.font")}
+              hint={t("a11y.fontHint")}
               checked={settings.font === "legible"}
               onChange={(v) => update("font", v ? "legible" : "default")}
             />
             <Switch
-              label="Más espacio"
-              hint="Más separación entre líneas, letras y palabras."
+              label={t("a11y.spacing")}
+              hint={t("a11y.spacingHint")}
               checked={settings.spacing === "wide"}
               onChange={(v) => update("spacing", v ? "wide" : "normal")}
             />
             <Switch
-              label="Subrayar enlaces"
-              hint="Todos los enlaces se ven subrayados."
+              label={t("a11y.links")}
+              hint={t("a11y.linksHint")}
               checked={settings.links === "underline"}
               onChange={(v) => update("links", v ? "underline" : "normal")}
             />
             <Switch
-              label="Reducir animaciones"
-              hint="Quita los movimientos y las transiciones."
+              label={t("a11y.motion")}
+              hint={t("a11y.motionHint")}
               checked={settings.motion === "reduced"}
               onChange={(v) => update("motion", v ? "reduced" : "normal")}
             />
@@ -198,13 +201,10 @@ export default function AccessibilityWidget() {
             className="mt-4 inline-flex w-full items-center justify-center gap-2 border border-foreground px-4 py-2 font-display text-base font-bold italic uppercase tracking-wide transition-colors hover:bg-foreground hover:text-background disabled:cursor-not-allowed disabled:opacity-40"
           >
             <RotateCcw size={16} aria-hidden="true" />
-            Restablecer todo
+            {t("a11y.reset")}
           </button>
 
-          <p className="mt-3 text-xs text-muted-foreground">
-            Tus ajustes se guardan en este navegador. El modo claro u oscuro se cambia con el botón de
-            la cabecera.
-          </p>
+          <p className="mt-3 text-xs text-muted-foreground">{t("a11y.note")}</p>
         </div>
       )}
 
@@ -214,8 +214,8 @@ export default function AccessibilityWidget() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label="Opciones de accesibilidad"
-        title="Accesibilidad"
+        aria-label={t("a11y.open")}
+        title={t("a11y.title")}
         className="fixed bottom-4 right-4 z-40 inline-flex size-12 items-center justify-center bg-brand text-white shadow-lg ring-2 ring-foreground/70 transition-colors hover:bg-azul focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-azul"
       >
         <Accessibility size={26} aria-hidden="true" />

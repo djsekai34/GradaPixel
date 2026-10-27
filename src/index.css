@@ -301,3 +301,25 @@ html.dark[data-contrast="high"] {
     @apply bg-muted font-bold;
   }
 }
+
+/* ===== Buscador: animaciones ===== */
+@theme {
+  --animate-search-in: search-in 0.26s ease-out both;
+  --animate-search-sheen: search-sheen 5s linear infinite;
+
+  @keyframes search-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes search-sheen {
+    to {
+      background-position: 200% 0;
+    }
+  }
+}

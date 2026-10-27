@@ -1,9 +1,11 @@
+import { Link } from "react-router-dom"
 import LegalPage from "@/components/layout/LegalPage"
+import { useLanguage } from "@/components/language/language-context"
 import { site } from "@/lib/site"
 
-export default function TermsPage() {
+function Spanish() {
   return (
-    <LegalPage title="Términos y condiciones de uso">
+    <>
       <h2>Titular del sitio web</h2>
       <p>
         En cumplimiento del artículo 10 de la Ley 34/2002 de servicios de la sociedad de la
@@ -12,7 +14,8 @@ export default function TermsPage() {
       </p>
       <ul>
         <li>Titular: {site.owner}</li>
-{site.taxId && <li>NIF/CIF: {site.taxId}</li>}        <li>Domicilio: {site.address}</li>
+        {site.taxId && <li>NIF/CIF: {site.taxId}</li>}
+        <li>Domicilio: {site.address}</li>
         <li>
           Correo electrónico: <a href={`mailto:${site.email}`}>{site.email}</a>
         </li>
@@ -56,8 +59,9 @@ export default function TermsPage() {
 
       <h2>Privacidad y cookies</h2>
       <p>
-        El tratamiento de tus datos se explica en la <a href="/privacidad">política de privacidad</a>{" "}
-        y el uso de cookies en la <a href="/cookies">política de cookies</a>.
+        El tratamiento de tus datos se explica en la{" "}
+        <Link to="/privacidad">política de privacidad</Link> y el uso de cookies en la{" "}
+        <Link to="/cookies">política de cookies</Link>.
       </p>
 
       <h2>Modificaciones</h2>
@@ -71,6 +75,94 @@ export default function TermsPage() {
         Estos términos se rigen por la legislación española. Para cualquier controversia, serán
         competentes los juzgados y tribunales que correspondan conforme a la normativa vigente.
       </p>
+    </>
+  )
+}
+
+function English() {
+  return (
+    <>
+      <h2>Website owner</h2>
+      <p>
+        In compliance with Article 10 of Law 34/2002 on information society services and electronic
+        commerce, we inform you that this website, {site.name} ({site.url}), is owned by:
+      </p>
+      <ul>
+        <li>Owner: {site.owner}</li>
+        {site.taxId && <li>Tax ID (NIF/CIF): {site.taxId}</li>}
+        <li>Address: {site.address}</li>
+        <li>
+          Email: <a href={`mailto:${site.email}`}>{site.email}</a>
+        </li>
+      </ul>
+
+      <h2>Purpose</h2>
+      <p>
+        {site.name} is a digital news outlet covering sports and video games. Accessing and using
+        the website implies acceptance of these terms.
+      </p>
+
+      <h2>Use of the website</h2>
+      <p>
+        You agree to use the website lawfully and not to carry out actions that could damage or
+        overload it, or distort the ratings of the articles (for example, by voting in an automated
+        way).
+      </p>
+
+      <h2>Intellectual property</h2>
+      <p>
+        The texts, images, logos, designs and other content of {site.name} are protected by
+        intellectual and industrial property legislation. Their reproduction, distribution or public
+        communication without authorisation is prohibited, except for the uses permitted by law,
+        such as the right to quote with credit to the source and a link to the original article.
+        Third-party trademarks and content mentioned belong to their respective owners.
+      </p>
+
+      <h2>Content and liability</h2>
+      <p>
+        We strive to keep the information accurate and up to date, but we do not guarantee that it
+        is free of errors or that the website will work without interruption. If you spot a mistake
+        in a news story, write to us so that we can review it. Opinions signed by their authors do
+        not necessarily reflect the position of {site.name}.
+      </p>
+
+      <h2>Third-party links and content</h2>
+      <p>
+        This website may link to external sites or embed third-party content, such as YouTube
+        videos. We do not control those sites and we are not responsible for their content or
+        policies.
+      </p>
+
+      <h2>Privacy and cookies</h2>
+      <p>
+        The processing of your data is explained in the <Link to="/privacidad">privacy policy</Link>{" "}
+        and the use of cookies in the <Link to="/cookies">cookie policy</Link>.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        We may modify these terms whenever necessary. The version in force is the one published on
+        this page, with its update date.
+      </p>
+
+      <h2>Governing law</h2>
+      <p>
+        These terms are governed by Spanish law. For any dispute, the courts and tribunals that
+        have jurisdiction under the applicable legislation will be competent.
+      </p>
+    </>
+  )
+}
+
+export default function TermsPage() {
+  const { lang } = useLanguage()
+
+  return (
+    <LegalPage
+      title={lang === "en" ? "Terms and conditions of use" : "Términos y condiciones de uso"}
+      contentLang={lang}
+    >
+      {lang === "en" ? <English /> : <Spanish />}
     </LegalPage>
   )
 }

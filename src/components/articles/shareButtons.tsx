@@ -1,7 +1,9 @@
 import { useState } from "react"
 import { Check, Link2 } from "lucide-react"
+import { useT } from "@/components/language/useT"
 
 export default function ShareButtons({ title, url: shareUrl }: { title: string; url?: string }) {
+  const t = useT()
   const [copied, setCopied] = useState(false)
 
   const url = shareUrl ?? window.location.href
@@ -30,7 +32,7 @@ export default function ShareButtons({ title, url: shareUrl }: { title: string; 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="mr-1 font-display text-base font-bold uppercase italic text-muted-foreground">
-        Compartir
+        {t("share.label")}
       </span>
       {networks.map((n) => (
         <a
@@ -38,15 +40,20 @@ export default function ShareButtons({ title, url: shareUrl }: { title: string; 
           href={n.href}
           target="_blank"
           rel="noopener noreferrer"
+          aria-label={t("share.on", { network: n.name })}
           className={buttonClass}
         >
           {n.name}
         </a>
       ))}
       <button type="button" onClick={copyLink} className={`${buttonClass} inline-flex items-center gap-1.5`}>
-        {copied ? <Check size={16} /> : <Link2 size={16} />}
-        {copied ? "Copiado" : "Copiar enlace"}
+        {copied ? <Check size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
+        {copied ? t("share.copied") : t("share.copy")}
       </button>
+      {/* Avisa a los lectores de pantalla cuando se ha copiado el enlace */}
+      <span role="status" className="sr-only">
+        {copied ? t("share.copiedStatus") : ""}
+      </span>
     </div>
   )
 }

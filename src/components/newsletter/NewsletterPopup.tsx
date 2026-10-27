@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useLocation } from "react-router-dom"
 import { useConsent } from "@/components/consents/consent-context"
+import { useT } from "@/components/language/useT"
 import Logo from "@/components/layout/logo"
 import { rememberPopup, shouldShowPopup } from "@/lib/newsletter-prefs"
 import { supabase } from "@/lib/supabase"
@@ -14,6 +15,7 @@ function isContentPage(pathname: string): boolean {
 }
 
 export default function NewsletterPopup() {
+  const t = useT()
   const { pathname } = useLocation()
   const { panel } = useConsent()
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -76,11 +78,9 @@ export default function NewsletterPopup() {
           id="newsletter-title"
           className="mt-4 text-center font-display text-3xl font-bold italic uppercase leading-none"
         >
-          No te pierdas <span className="text-azul">nada</span>
+          {t("footer.newsletterA")} <span className="text-azul">{t("footer.newsletterB")}</span>
         </h2>
-        <p className="mt-3 text-center text-sm text-muted-foreground">
-          Te avisamos por correo cuando publiquemos un artículo nuevo. Sin spam y con baja en un clic.
-        </p>
+        <p className="mt-3 text-center text-sm text-muted-foreground">{t("footer.newsletterText")}</p>
 
         <div className="mt-5">
           <NewsletterForm
@@ -98,7 +98,7 @@ export default function NewsletterPopup() {
             onClick={() => dialogRef.current?.close()}
             className="text-sm text-muted-foreground underline hover:text-foreground"
           >
-            {subscribed ? "Cerrar" : "No, gracias"}
+            {subscribed ? t("newsletter.close") : t("newsletter.noThanks")}
           </button>
         </div>
       </div>

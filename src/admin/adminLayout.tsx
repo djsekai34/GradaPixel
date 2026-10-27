@@ -37,6 +37,9 @@ export default function AdminLayout() {
              <NavLink to="/admin/iconos" className={navClass}>
               Iconos
             </NavLink>
+              <NavLink to="/admin/alineaciones" className={navClass}>
+              Alineaciones
+            </NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <Link to="/" className="text-sm text-muted-foreground underline hover:text-foreground">

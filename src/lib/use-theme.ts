@@ -1,0 +1,15 @@
+import { useEffect, useState } from "react"
+
+// Si la web está ahora en modo oscuro; se actualiza sola al cambiar con el botón de la cabecera
+export function useIsDark(): boolean {
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"))
+
+  useEffect(() => {
+    const el = document.documentElement
+    const observer = new MutationObserver(() => setDark(el.classList.contains("dark")))
+    observer.observe(el, { attributes: true, attributeFilter: ["class"] })
+    return () => observer.disconnect()
+  }, [])
+
+  return dark
+}

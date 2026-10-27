@@ -1,49 +1,66 @@
-import { useEffect, useState, type FormEvent } from "react"
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { format } from "date-fns"
-import { es } from "date-fns/locale"
-import { errorMessage, fetchAdminArticle, saveArticle, type ArticleInput } from "@/lib/api"
-import type { Category } from "@/lib/categories"
-import type { CreditPlatformChoice } from "@/lib/credit-platforms"
-import { fetchNewsletterInfo, sendArticleNewsletter } from "@/lib/newsletter"
-import { useCategories } from "@/lib/queries"
-import { isValidSlug, slugify } from "@/lib/slug"
-import { safeExternalUrl, safeUrl, YOUTUBE_ID } from "@/lib/url"
-import type { Article } from "@/types/article"
-import PageMessage from "@/components/layout/pageMensaje"
-import BlockEditor from "./blockEditor"
-import { clean, isEmptyText, newBlock, withIds, type BlockType, type EditorBlock } from "./blocks"
-import CoverPicker from "./coverPicker"
-import CreditFields from "./creditFields"
-import FeatureCoverEditor from "./featuredCoverEdition"
-import MediaUpload from "./mediaupload"
-import NewsletterSend from "./NewsletterSend"
-import { savePreview } from "./previewStore"
-import { buttonClass, inputClass, primaryButtonClass } from "./ui"
-import { parseTweetUrl } from "@/lib/tweet"
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
+import {
+  errorMessage,
+  fetchAdminArticle,
+  saveArticle,
+  type ArticleInput,
+} from "@/lib/api";
+import type { Category } from "@/lib/categories";
+import type { CreditPlatformChoice } from "@/lib/credit-platforms";
+import { fetchNewsletterInfo, sendArticleNewsletter } from "@/lib/newsletter";
+import { useCategories } from "@/lib/queries";
+import { isValidSlug, slugify } from "@/lib/slug";
+import { safeExternalUrl, safeUrl, YOUTUBE_ID } from "@/lib/url";
+import type { Article } from "@/types/article";
+import PageMessage from "@/components/layout/pageMensaje";
+import BlockEditor from "./blockEditor";
+import {
+  clean,
+  isEmptyText,
+  newBlock,
+  pairedWithPrevious,
+  withIds,
+  type BlockType,
+  type EditorBlock,
+} from "./blocks"
+import CoverPicker from "./coverPicker";
+import CreditFields from "./creditFields";
+import FeatureCoverEditor from "./featuredCoverEdition";
+import MediaUpload from "./mediaupload";
+import NewsletterSend from "./NewsletterSend";
+import { savePreview } from "./previewStore";
+import { buttonClass, inputClass, primaryButtonClass } from "./ui";
+import { parseTweetUrl } from "@/lib/tweet";
+import { translateArticle } from "@/lib/translations";
+import TranslationPanel from "./TranslationPanel";
+import { emptyLineup, type LineupData } from "@/lib/lineup"
+import LineupPicker from "./LineupPicker"
 
 interface FormState {
-  title: string
-  slug: string
-  slugTouched: boolean
-  excerpt: string
-  category: string
-  author: string
-  status: "draft" | "published"
-  publishMode: "now" | "schedule"
-  scheduledAt: string // fecha y hora local, formato del selector (yyyy-MM-ddTHH:mm)
-  featured: boolean
-  image: string
-  imageAlt: string
-  imageCredit: string
-  imageCreditUrl: string
-  imageCreditPlatform: CreditPlatformChoice
-  imageFocusX: number
-  imageFocusY: number
-  featureImage: string // foto propia del destacado del inicio (vacío = usar la portada)
-  featureFocusX: number
-  featureFocusY: number
+  title: string;
+  slug: string;
+  slugTouched: boolean;
+  excerpt: string;
+  category: string;
+  author: string;
+  status: "draft" | "published";
+  publishMode: "now" | "schedule";
+  scheduledAt: string; // fecha y hora local, formato del selector (yyyy-MM-ddTHH:mm)
+  featured: boolean;
+  image: string;
+  imageAlt: string;
+  imageCredit: string;
+  imageCreditUrl: string;
+  imageCreditPlatform: CreditPlatformChoice;
+  imageFocusX: number;
+  imageFocusY: number;
+  featureImage: string; // foto propia del destacado del inicio (vacío = usar la portada)
+  featureFocusX: number;
+  featureFocusY: number;
 }
 
 const addButtons: { type: BlockType; label: string }[] = [
@@ -53,102 +70,134 @@ const addButtons: { type: BlockType; label: string }[] = [
   { type: "quote", label: "+ Cita" },
   { type: "video", label: "+ Vídeo YouTube" },
   { type: "upload-video", label: "+ Vídeo propio" },
-    { type: "table", label: "+ Tabla" },
-  { type: "tweet", label: "+ Tuit" }
-]
+  { type: "table", label: "+ Tabla" },
+  { type: "tweet", label: "+ Tuit" },
+  { type: "lineup", label: "+ Alineación" },
+];
 
-const toInputValue = (iso: string) => format(new Date(iso), "yyyy-MM-dd'T'HH:mm")
+const toInputValue = (iso: string) =>
+  format(new Date(iso), "yyyy-MM-dd'T'HH:mm");
 
 function isFuture(iso: string | null | undefined): boolean {
-  return iso != null && new Date(iso).getTime() > Date.now()
+  return iso != null && new Date(iso).getTime() > Date.now();
 }
 
 // Mañana a las 9:00, hora local
 function defaultSchedule(): string {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
-  d.setHours(9, 0, 0, 0)
-  return toInputValue(d.toISOString())
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(9, 0, 0, 0);
+  return toInputValue(d.toISOString());
 }
 
 // Mensaje que se pasa de una pantalla a otra cuando se crea un artículo nuevo
 function readNotice(state: unknown): string | null {
-  if (typeof state === "object" && state !== null && "notice" in state && typeof state.notice === "string") {
-    return state.notice
+  if (
+    typeof state === "object" &&
+    state !== null &&
+    "notice" in state &&
+    typeof state.notice === "string"
+  ) {
+    return state.notice;
   }
-  return null
+  return null;
 }
 
 function getProblems(
   form: FormState,
   slug: string,
   blocks: EditorBlock[],
-  scheduling: boolean
+  scheduling: boolean,
 ): string[] {
-  const problems: string[] = []
+  const problems: string[] = [];
 
-  if (!form.title.trim()) problems.push("Escribe un título.")
+  if (!form.title.trim()) problems.push("Escribe un título.");
   if (!isValidSlug(slug)) {
-    problems.push("La dirección (URL) solo puede tener minúsculas, números y guiones, sin acabar en guion.")
+    problems.push(
+      "La dirección (URL) solo puede tener minúsculas, números y guiones, sin acabar en guion.",
+    );
   }
-  if (!form.category) problems.push("Elige una sección.")
+  if (!form.category) problems.push("Elige una sección.");
 
   if (scheduling) {
-    const time = new Date(form.scheduledAt).getTime()
+    const time = new Date(form.scheduledAt).getTime();
     if (!form.scheduledAt || Number.isNaN(time)) {
-      problems.push("Elige la fecha y la hora de publicación.")
+      problems.push("Elige la fecha y la hora de publicación.");
     } else if (time < Date.now() + 60_000) {
-      problems.push("La fecha de publicación tiene que ser futura (al menos dentro de un minuto).")
+      problems.push(
+        "La fecha de publicación tiene que ser futura (al menos dentro de un minuto).",
+      );
     }
   }
 
   if (form.image.trim()) {
-    if (!safeUrl(form.image)) problems.push("La imagen de portada no es válida: debe empezar por https://.")
-    if (!form.imageAlt.trim()) problems.push("Describe la imagen de portada en su texto alternativo.")
+    if (!safeUrl(form.image))
+      problems.push(
+        "La imagen de portada no es válida: debe empezar por https://.",
+      );
+    if (!form.imageAlt.trim())
+      problems.push("Describe la imagen de portada en su texto alternativo.");
   }
   if (form.featureImage.trim() && !safeExternalUrl(form.featureImage)) {
-    problems.push("La imagen del destacado no es válida: debe empezar por https://.")
+    problems.push(
+      "La imagen del destacado no es válida: debe empezar por https://.",
+    );
   }
   if (form.imageCreditUrl.trim() && !safeExternalUrl(form.imageCreditUrl)) {
-    problems.push("El enlace del crédito de la portada debe empezar por https://.")
+    problems.push(
+      "El enlace del crédito de la portada debe empezar por https://.",
+    );
   }
 
   blocks.forEach((b, i) => {
-    const n = i + 1
+    const n = i + 1;
     if (b.type === "image") {
-      if (!safeUrl(b.src)) problems.push(`Bloque ${n}: falta la imagen o su dirección no es válida.`)
-      else if (!b.alt.trim()) problems.push(`Bloque ${n}: describe la imagen.`)
+      if (!safeUrl(b.src))
+        problems.push(
+          `Bloque ${n}: falta la imagen o su dirección no es válida.`,
+        );
+      else if (!b.alt.trim()) problems.push(`Bloque ${n}: describe la imagen.`);
       if (b.creditUrl?.trim() && !safeExternalUrl(b.creditUrl)) {
-        problems.push(`Bloque ${n}: el enlace del crédito debe empezar por https://.`)
+        problems.push(
+          `Bloque ${n}: el enlace del crédito debe empezar por https://.`,
+        );
       }
     } else if (b.type === "video") {
-      if (!YOUTUBE_ID.test(b.youtubeId)) problems.push(`Bloque ${n}: el enlace de YouTube no es válido.`)
+      if (!YOUTUBE_ID.test(b.youtubeId))
+        problems.push(`Bloque ${n}: el enlace de YouTube no es válido.`);
     } else if (b.type === "upload-video") {
-      if (!safeUrl(b.src)) problems.push(`Bloque ${n}: sube un vídeo.`)
-         } else if (b.type === "tweet") {
+      if (!safeUrl(b.src)) problems.push(`Bloque ${n}: sube un vídeo.`);
+    } else if (b.type === "tweet") {
       if (!parseTweetUrl(b.url)) {
         problems.push(
-          `Bloque ${n}: el enlace del tuit no es válido (debe ser como https://x.com/usuario/status/123…).`
-        )
+          `Bloque ${n}: el enlace del tuit no es válido (debe ser como https://x.com/usuario/status/123…).`,
+        );
       }
     }
-  })
+  });
 
   if (form.status === "published" && blocks.length === 0) {
-    problems.push("Un artículo publicado necesita contenido.")
+    problems.push("Un artículo publicado necesita contenido.");
   }
 
-  return problems
+  return problems;
 }
 
-function EditorForm({ article, categories }: { article: Article | null; categories: Category[] }) {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const queryClient = useQueryClient()
+function EditorForm({
+  article,
+  categories,
+}: {
+  article: Article | null;
+  categories: Category[];
+}) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const queryClient = useQueryClient();
 
   // Estado guardado del artículo: borrador, programado (publicado con fecha futura) o ya online
-  const scheduledSaved = article?.status === "published" && isFuture(article.publishedAt)
-  const isLive = article?.status === "published" && !scheduledSaved
+  const scheduledSaved =
+    article?.status === "published" && isFuture(article.publishedAt);
+  const isLive = article?.status === "published" && !scheduledSaved;
 
   const [form, setForm] = useState<FormState>(() => ({
     title: article?.title ?? "",
@@ -159,7 +208,10 @@ function EditorForm({ article, categories }: { article: Article | null; categori
     author: article?.author ?? "Redacción",
     status: article?.status ?? "draft",
     publishMode: scheduledSaved ? "schedule" : "now",
-    scheduledAt: scheduledSaved && article?.publishedAt ? toInputValue(article.publishedAt) : "",
+    scheduledAt:
+      scheduledSaved && article?.publishedAt
+        ? toInputValue(article.publishedAt)
+        : "",
     featured: article?.featured ?? false,
     image: article?.image ?? "",
     imageAlt: article?.imageAlt ?? "",
@@ -172,70 +224,112 @@ function EditorForm({ article, categories }: { article: Article | null; categori
     // Si el destacado todavía no tenía encuadre propio, parte del de la portada para no cambiar nada
     featureFocusX: article?.featureFocusX ?? article?.imageFocusX ?? 50,
     featureFocusY: article?.featureFocusY ?? article?.imageFocusY ?? 50,
-  }))
+  }));
   const [blocks, setBlocks] = useState<EditorBlock[]>(() =>
-    article ? withIds(article.content) : [newBlock("richtext")]
-  )
-  const [dirty, setDirty] = useState(false)
-  const [problems, setProblems] = useState<string[]>([])
-  const [notice, setNotice] = useState<string | null>(() => readNotice(location.state))
+    article ? withIds(article.content) : [newBlock("richtext")],
+  );
+  const [dirty, setDirty] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
+    const [pickingLineup, setPickingLineup] = useState(false);
+      // Si no es null, la alineación nueva se coloca justo detrás de ese bloque, al lado de él
+  const [lineupAfter, setLineupAfter] = useState<number | null>(null)
+  const [notice, setNotice] = useState<string | null>(() =>
+    readNotice(location.state),
+  );
 
   // Aviso por correo: marcado por defecto solo si el artículo todavía no estaba online.
   // Un artículo que ya estaba publicado no avisa a nadie por una simple edición.
-  const [notifyOnPublish, setNotifyOnPublish] = useState(!isLive)
+  const [notifyOnPublish, setNotifyOnPublish] = useState(!isLive);
 
   const newsletterInfo = useQuery({
     queryKey: ["newsletter-info", article?.id],
     queryFn: () => fetchNewsletterInfo(article?.id ?? ""),
     enabled: Boolean(article),
-  })
-  const alreadySent = Boolean(newsletterInfo.data?.sentAt)
+  });
+  const alreadySent = Boolean(newsletterInfo.data?.sentAt);
 
   // Aviso automático al llegar la hora de un artículo programado:
   // si no se ha tocado la casilla, vale lo que ya estaba guardado (o «sí» en un artículo nuevo)
-  const [autoNotifyChoice, setAutoNotifyChoice] = useState<boolean | null>(null)
-  const autoNotify = autoNotifyChoice ?? newsletterInfo.data?.auto ?? true
+  const [autoNotifyChoice, setAutoNotifyChoice] = useState<boolean | null>(
+    null,
+  );
+  const autoNotify = autoNotifyChoice ?? newsletterInfo.data?.auto ?? true;
 
-  const scheduling = form.status === "published" && !isLive && form.publishMode === "schedule"
+  const scheduling =
+    form.status === "published" && !isLive && form.publishMode === "schedule";
 
   // La URL de un artículo ya online no se puede cambiar (los votos dependen de ella).
   // Mientras está programado, sí.
-  const locked = article?.publishedAt != null && !isFuture(article.publishedAt)
-  const finalSlug = locked && article ? article.slug : form.slugTouched ? form.slug : slugify(form.title)
+  const locked = article?.publishedAt != null && !isFuture(article.publishedAt);
+  const finalSlug =
+    locked && article
+      ? article.slug
+      : form.slugTouched
+        ? form.slug
+        : slugify(form.title);
+        
 
   useEffect(() => {
-    if (!dirty) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener("beforeunload", warn)
-    return () => window.removeEventListener("beforeunload", warn)
-  }, [dirty])
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setForm((f) => ({ ...f, [key]: value }))
-    setDirty(true)
+    setForm((f) => ({ ...f, [key]: value }));
+    setDirty(true);
   }
 
   function updateBlock(index: number, block: EditorBlock) {
-    setBlocks((prev) => prev.map((b, i) => (i === index ? block : b)))
-    setDirty(true)
+    setBlocks((prev) => prev.map((b, i) => (i === index ? block : b)));
+    setDirty(true);
   }
   function moveBlock(index: number, direction: -1 | 1) {
     setBlocks((prev) => {
-      const target = index + direction
-      if (target < 0 || target >= prev.length) return prev
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+    setDirty(true);
+  }
+  function removeBlock(index: number) {
+    setBlocks((prev) => prev.filter((_, i) => i !== index));
+    setDirty(true);
+  }
+   function addBlock(type: BlockType) {
+    if (type === "lineup") {
+      setLineupAfter(null)
+      setPickingLineup(true) // primero se elige: una guardada o en blanco
+      return
+    }
+    setBlocks((prev) => [...prev, newBlock(type)])
+    setDirty(true)
+  }
+
+   function addLineup(lineup: LineupData | null, sourceId: string | null) {
+    const block: EditorBlock = {
+      _id: crypto.randomUUID(),
+      type: "lineup",
+      lineup: lineup ?? emptyLineup(),
+      ...(sourceId ? { sourceId } : {}),
+    }
+
+    setBlocks((prev) => {
+      if (lineupAfter === null || lineupAfter < 0 || lineupAfter >= prev.length) return [...prev, block]
+
       const next = [...prev]
-      ;[next[index], next[target]] = [next[target], next[index]]
+      const anchor = next[lineupAfter]
+      // La alineación de antes pasa a mostrarse junto a la nueva
+      if (anchor.type === "lineup") next[lineupAfter] = { ...anchor, pairWithNext: true }
+      next.splice(lineupAfter + 1, 0, block)
       return next
     })
     setDirty(true)
-  }
-  function removeBlock(index: number) {
-    setBlocks((prev) => prev.filter((_, i) => i !== index))
-    setDirty(true)
-  }
-  function addBlock(type: BlockType) {
-    setBlocks((prev) => [...prev, newBlock(type)])
-    setDirty(true)
+    setPickingLineup(false)
+    setLineupAfter(null)
   }
 
   // Portada: una imagen nueva siempre empieza centrada
@@ -246,8 +340,8 @@ function EditorForm({ article, categories }: { article: Article | null; categori
       imageAlt: f.imageAlt || alt || "",
       imageFocusX: 50,
       imageFocusY: 50,
-    }))
-    setDirty(true)
+    }));
+    setDirty(true);
   }
   function removeCover() {
     setForm((f) => ({
@@ -259,90 +353,126 @@ function EditorForm({ article, categories }: { article: Article | null; categori
       imageCreditPlatform: "auto",
       imageFocusX: 50,
       imageFocusY: 50,
-    }))
-    setDirty(true)
+    }));
+    setDirty(true);
   }
 
   function changePublishMode(mode: "now" | "schedule") {
     setForm((f) => ({
       ...f,
       publishMode: mode,
-      scheduledAt: mode === "schedule" && !f.scheduledAt ? defaultSchedule() : f.scheduledAt,
-    }))
-    setDirty(true)
+      scheduledAt:
+        mode === "schedule" && !f.scheduledAt
+          ? defaultSchedule()
+          : f.scheduledAt,
+    }));
+    setDirty(true);
   }
 
   // Qué fecha de publicación se manda al servidor
   function computePublishedAt(): string | null | undefined {
     // Borrador: si estaba programado, se quita la fecha; si no, no se toca
-    if (form.status === "draft") return scheduledSaved ? null : undefined
+    if (form.status === "draft") return scheduledSaved ? null : undefined;
     // Ya está online: se conserva su fecha
-    if (isLive) return undefined
+    if (isLive) return undefined;
     // Programar: la fecha elegida
-    if (scheduling) return new Date(form.scheduledAt).toISOString()
+    if (scheduling) return new Date(form.scheduledAt).toISOString();
     // Publicar ahora: si se publicó alguna vez, se conserva la fecha original;
     // si no, null y el servidor pone la hora actual
-    return article?.publishedAt && !scheduledSaved ? undefined : null
+    return article?.publishedAt && !scheduledSaved ? undefined : null;
   }
 
   // Si el aviso por correo debe salir solo al publicarse (undefined = no tocar)
   function computeNewsletterAuto(): boolean | undefined {
-    if (isLive) return undefined
-    return scheduling ? autoNotify : false
+    if (isLive) return undefined;
+    return scheduling ? autoNotify : false;
   }
 
   const save = useMutation({
     mutationFn: async (input: ArticleInput) => {
-      const saved = await saveArticle(input, article?.id)
+      const saved = await saveArticle(input, article?.id);
 
-      let result: string | null = null
+      let result: string | null = null;
       if (scheduling && input.publishedAt) {
-        const when = format(new Date(input.publishedAt), "d 'de' MMMM 'a las' HH:mm", { locale: es })
+        const when = format(
+          new Date(input.publishedAt),
+          "d 'de' MMMM 'a las' HH:mm",
+          { locale: es },
+        );
         result = autoNotify
           ? `Guardado. Se publicará el ${when}, y el aviso por correo saldrá solo, hasta 5 minutos después.`
-          : `Guardado. Se publicará el ${when}. El aviso por correo no saldrá solo: podrás enviarlo desde el recuadro «Newsletter» cuando esté online.`
-      } else if (input.status === "published" && notifyOnPublish && !alreadySent) {
+          : `Guardado. Se publicará el ${when}. El aviso por correo no saldrá solo: podrás enviarlo desde el recuadro «Newsletter» cuando esté online.`;
+      } else if (
+        input.status === "published" &&
+        notifyOnPublish &&
+        !alreadySent
+      ) {
         // Al publicar por primera vez, se avisa a los suscriptores.
         // El servidor garantiza que cada artículo se avisa una sola vez.
         try {
-          const r = await sendArticleNewsletter(saved.id)
+          const r = await sendArticleNewsletter(saved.id);
           result =
             r.sent === 0
               ? "Guardado. Todavía no hay suscriptores confirmados, así que no se ha enviado ningún aviso."
               : `Guardado y aviso enviado a ${r.sent} ${r.sent === 1 ? "suscriptor" : "suscriptores"}${
                   r.failed > 0 ? ` (no se pudo enviar a ${r.failed})` : ""
-                }.`
+                }.`;
         } catch (e) {
-          const message = e instanceof Error ? e.message : ""
+          const message = e instanceof Error ? e.message : "";
           // Si ya se había avisado, no hay nada que contar
           result = message.includes("ya se avisó")
             ? null
-            : `Guardado, pero no se ha podido enviar el aviso: ${message || "error desconocido"} Puedes reintentarlo con el botón del recuadro «Newsletter».`
+            : `Guardado, pero no se ha podido enviar el aviso: ${message || "error desconocido"} Puedes reintentarlo con el botón del recuadro «Newsletter».`;
         }
       }
-      return { saved, result }
+      // Si el artículo se publica, se actualiza su traducción al inglés (si no ha cambiado, no gasta nada)
+      let translationNote: string | null = null;
+      if (input.status === "published") {
+        try {
+          const t = await translateArticle(saved.id);
+          if (t.status === "translated")
+            translationNote = "Traducción al inglés actualizada.";
+        } catch (e) {
+          translationNote = `La traducción al inglés no se ha podido hacer: ${
+            e instanceof Error ? e.message : "error desconocido"
+          } Puedes reintentarla desde el recuadro «Versión en inglés».`;
+        }
+      }
+      return {
+        saved,
+        result: [result, translationNote].filter(Boolean).join(" ") || null,
+      };
     },
     onSuccess: ({ saved, result }) => {
-      setDirty(false)
-      setNotice(result)
-      void queryClient.invalidateQueries({ queryKey: ["admin-articles"] })
-      void queryClient.invalidateQueries({ queryKey: ["admin-article"] })
-      void queryClient.invalidateQueries({ queryKey: ["articles"] })
-      void queryClient.invalidateQueries({ queryKey: ["article"] })
-      void queryClient.invalidateQueries({ queryKey: ["newsletter-info"] })
-      if (!article) navigate(`/admin/articulos/${saved.id}`, { replace: true, state: { notice: result } })
+      setDirty(false);
+      setNotice(result);
+      void queryClient.invalidateQueries({ queryKey: ["admin-articles"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-article"] });
+      void queryClient.invalidateQueries({ queryKey: ["articles"] });
+      void queryClient.invalidateQueries({ queryKey: ["article"] });
+      void queryClient.invalidateQueries({ queryKey: ["newsletter-info"] });
+      void queryClient.invalidateQueries({ queryKey: ["admin-translation"] });
+      void queryClient.invalidateQueries({ queryKey: ["article-translation"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["translations-summary"],
+      });
+      if (!article)
+        navigate(`/admin/articulos/${saved.id}`, {
+          replace: true,
+          state: { notice: result },
+        });
     },
-  })
+  });
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+    e.preventDefault();
 
-    const content = blocks.filter((b) => !isEmptyText(b))
-    const found = getProblems(form, finalSlug, content, scheduling)
-    setProblems(found)
-    if (found.length > 0) return
+    const content = blocks.filter((b) => !isEmptyText(b));
+    const found = getProblems(form, finalSlug, content, scheduling);
+    setProblems(found);
+    if (found.length > 0) return;
 
-    setNotice(null)
+    setNotice(null);
     save.mutate({
       slug: finalSlug,
       title: form.title.trim(),
@@ -364,7 +494,7 @@ function EditorForm({ article, categories }: { article: Article | null; categori
       featureFocusX: form.featureFocusX,
       featureFocusY: form.featureFocusY,
       content: content.map(clean),
-    })
+    });
   }
 
   // Abre la web real con lo que estás escribiendo, sin guardar nada en la base de datos
@@ -384,21 +514,24 @@ function EditorForm({ article, categories }: { article: Article | null; categori
       focusX: form.imageFocusX,
       focusY: form.imageFocusY,
       blocks,
-    })
+    });
     if (!ok) {
-      setProblems(["No se ha podido preparar la vista previa: el navegador no deja guardar datos."])
-      return
+      setProblems([
+        "No se ha podido preparar la vista previa: el navegador no deja guardar datos.",
+      ]);
+      return;
     }
-    setProblems([])
-    window.open("/vista-previa", "gp-preview")?.focus()
+    setProblems([]);
+    window.open("/vista-previa", "gp-preview")?.focus();
   }
 
-  const coverPreview = safeUrl(form.image)
+  const coverPreview = safeUrl(form.image);
 
   // Imágenes ya puestas en el artículo, para elegir una como portada o como foto del destacado
-  const imageChoices: { src: string; alt: string }[] = []
+  const imageChoices: { src: string; alt: string }[] = [];
   for (const b of blocks) {
-    if (b.type === "image" && safeUrl(b.src)) imageChoices.push({ src: b.src, alt: b.alt })
+    if (b.type === "image" && safeUrl(b.src))
+      imageChoices.push({ src: b.src, alt: b.alt });
   }
 
   return (
@@ -407,18 +540,29 @@ function EditorForm({ article, categories }: { article: Article | null; categori
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-4xl font-bold italic uppercase">
-          {article ? "Editar" : "Nuevo"} <span className="text-azul">artículo</span>
+          {article ? "Editar" : "Nuevo"}{" "}
+          <span className="text-azul">artículo</span>
         </h1>
-        <Link to="/admin" className="text-sm text-muted-foreground underline hover:text-foreground">
+        <Link
+          to="/admin"
+          className="text-sm text-muted-foreground underline hover:text-foreground"
+        >
           Volver a la lista
         </Link>
       </div>
 
       {scheduledSaved && article?.publishedAt && (
-        <p role="status" className="border border-azul bg-azul/10 px-4 py-2 text-sm">
+        <p
+          role="status"
+          className="border border-azul bg-azul/10 px-4 py-2 text-sm"
+        >
           <strong>Programado:</strong> se publicará el{" "}
-          {format(new Date(article.publishedAt), "d 'de' MMMM 'de' yyyy 'a las' HH:mm", { locale: es })}.
-          Hasta entonces, los lectores no lo ven.
+          {format(
+            new Date(article.publishedAt),
+            "d 'de' MMMM 'de' yyyy 'a las' HH:mm",
+            { locale: es },
+          )}
+          . Hasta entonces, los lectores no lo ven.
         </p>
       )}
 
@@ -480,11 +624,16 @@ function EditorForm({ article, categories }: { article: Article | null; categori
                 ...f,
                 slugTouched: true,
                 slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, "-"),
-              }))
-              setDirty(true)
+              }));
+              setDirty(true);
             }}
             onBlur={() => {
-              if (!locked) setForm((f) => ({ ...f, slugTouched: true, slug: slugify(finalSlug) }))
+              if (!locked)
+                setForm((f) => ({
+                  ...f,
+                  slugTouched: true,
+                  slug: slugify(finalSlug),
+                }));
             }}
             className={inputClass}
           />
@@ -526,7 +675,8 @@ function EditorForm({ article, categories }: { article: Article | null; categori
           className={inputClass}
         />
         <p className="mt-1 text-xs text-muted-foreground">
-          {form.excerpt.length}/500. Sale bajo el titular, al compartir en redes y en el correo de aviso.
+          {form.excerpt.length}/500. Sale bajo el titular, al compartir en redes
+          y en el correo de aviso.
         </p>
       </div>
 
@@ -535,13 +685,15 @@ function EditorForm({ article, categories }: { article: Article | null; categori
           Imagen de portada
         </legend>
         <p className="text-sm text-muted-foreground">
-          Todas las portadas se muestran con la misma altura. Si tu imagen es vertical o más alta,
-          se recorta, y tú eliges qué parte se ve.
+          Todas las portadas se muestran con la misma altura. Si tu imagen es
+          vertical o más alta, se recorta, y tú eliges qué parte se ve.
         </p>
 
         {imageChoices.length > 0 && (
           <div>
-            <p className="mb-2 text-sm font-bold">Elegir entre las imágenes de este artículo</p>
+            <p className="mb-2 text-sm font-bold">
+              Elegir entre las imágenes de este artículo
+            </p>
             <ul className="flex flex-wrap gap-2">
               {imageChoices.map((c, i) => (
                 <li key={`${i}-${c.src}`}>
@@ -551,7 +703,9 @@ function EditorForm({ article, categories }: { article: Article | null; categori
                     aria-label="Usar esta imagen como portada"
                     aria-pressed={form.image === c.src}
                     className={`block border-2 ${
-                      form.image === c.src ? "border-azul" : "border-border hover:border-foreground"
+                      form.image === c.src
+                        ? "border-azul"
+                        : "border-border hover:border-foreground"
                     }`}
                   >
                     <img src={c.src} alt="" className="h-20 w-auto" />
@@ -582,8 +736,8 @@ function EditorForm({ article, categories }: { article: Article | null; categori
             focusX={form.imageFocusX}
             focusY={form.imageFocusY}
             onChange={(x, y) => {
-              setForm((f) => ({ ...f, imageFocusX: x, imageFocusY: y }))
-              setDirty(true)
+              setForm((f) => ({ ...f, imageFocusX: x, imageFocusY: y }));
+              setDirty(true);
             }}
           />
         )}
@@ -614,8 +768,8 @@ function EditorForm({ article, categories }: { article: Article | null; categori
               imageCredit: v.text,
               imageCreditUrl: v.url,
               imageCreditPlatform: v.platform,
-            }))
-            setDirty(true)
+            }));
+            setDirty(true);
           }}
         />
 
@@ -641,13 +795,15 @@ function EditorForm({ article, categories }: { article: Article | null; categori
             featureImage: v.image,
             featureFocusX: v.focusX,
             featureFocusY: v.focusY,
-          }))
-          setDirty(true)
+          }));
+          setDirty(true);
         }}
       />
 
       <section aria-label="Contenido">
-        <h2 className="font-display text-2xl font-bold italic uppercase">Contenido</h2>
+        <h2 className="font-display text-2xl font-bold italic uppercase">
+          Contenido
+        </h2>
 
         {blocks.length === 0 && (
           <p className="mt-3 text-sm text-muted-foreground">
@@ -663,6 +819,12 @@ function EditorForm({ article, categories }: { article: Article | null; categori
               index={i}
               isFirst={i === 0}
               isLast={i === blocks.length - 1}
+              nextIsLineup={blocks[i + 1]?.type === "lineup"}
+              pairedWithPrev={pairedWithPrevious(blocks, i)}
+              onAddPair={() => {
+                setLineupAfter(i)
+                setPickingLineup(true)
+              }}
               onChange={(nb) => updateBlock(i, nb)}
               onMove={(d) => moveBlock(i, d)}
               onRemove={() => removeBlock(i)}
@@ -672,11 +834,25 @@ function EditorForm({ article, categories }: { article: Article | null; categori
 
         <div className="mt-4 flex flex-wrap gap-2">
           {addButtons.map((a) => (
-            <button key={a.type} type="button" onClick={() => addBlock(a.type)} className={buttonClass}>
+            <button
+              key={a.type}
+              type="button"
+              onClick={() => addBlock(a.type)}
+              className={buttonClass}
+            >
               {a.label}
             </button>
           ))}
         </div>
+
+        <LineupPicker
+          open={pickingLineup}
+          onClose={() => {
+            setPickingLineup(false)
+            setLineupAfter(null)
+          }}
+          onPick={addLineup}
+        />
       </section>
 
       {article && (
@@ -687,10 +863,20 @@ function EditorForm({ article, categories }: { article: Article | null; categori
           dirty={dirty}
         />
       )}
+      {article && (
+        <TranslationPanel
+          articleId={article.id}
+          published={article.status === "published"}
+          dirty={dirty}
+        />
+      )}
 
       <div className="sticky bottom-0 -mx-4 border-t border-border bg-background px-4 py-3">
         {problems.length > 0 && (
-          <ul role="alert" className="mb-3 list-disc space-y-1 pl-5 text-sm text-destructive">
+          <ul
+            role="alert"
+            className="mb-3 list-disc space-y-1 pl-5 text-sm text-destructive"
+          >
             {problems.map((p) => (
               <li key={p}>{p}</li>
             ))}
@@ -714,7 +900,12 @@ function EditorForm({ article, categories }: { article: Article | null; categori
           <select
             id="status"
             value={form.status}
-            onChange={(e) => setField("status", e.target.value === "published" ? "published" : "draft")}
+            onChange={(e) =>
+              setField(
+                "status",
+                e.target.value === "published" ? "published" : "draft",
+              )
+            }
             className={`${inputClass} w-auto`}
           >
             <option value="draft">Borrador</option>
@@ -729,7 +920,11 @@ function EditorForm({ article, categories }: { article: Article | null; categori
               <select
                 id="publish-mode"
                 value={form.publishMode}
-                onChange={(e) => changePublishMode(e.target.value === "schedule" ? "schedule" : "now")}
+                onChange={(e) =>
+                  changePublishMode(
+                    e.target.value === "schedule" ? "schedule" : "now",
+                  )
+                }
                 className={`${inputClass} w-auto`}
               >
                 <option value="now">Publicar ahora</option>
@@ -755,8 +950,8 @@ function EditorForm({ article, categories }: { article: Article | null; categori
                 type="checkbox"
                 checked={autoNotify}
                 onChange={(e) => {
-                  setAutoNotifyChoice(e.target.checked)
-                  setDirty(true)
+                  setAutoNotifyChoice(e.target.checked);
+                  setDirty(true);
                 }}
                 className="size-4 accent-azul"
               />
@@ -776,8 +971,16 @@ function EditorForm({ article, categories }: { article: Article | null; categori
             </label>
           )}
 
-          <button type="submit" disabled={save.isPending} className={primaryButtonClass}>
-            {save.isPending ? "Guardando…" : scheduling ? "Programar" : "Guardar"}
+          <button
+            type="submit"
+            disabled={save.isPending}
+            className={primaryButtonClass}
+          >
+            {save.isPending
+              ? "Guardando…"
+              : scheduling
+                ? "Programar"
+                : "Guardar"}
           </button>
 
           <button type="button" onClick={openPreview} className={buttonClass}>
@@ -796,7 +999,11 @@ function EditorForm({ article, categories }: { article: Article | null; categori
           )}
 
           <span className="text-sm text-muted-foreground" role="status">
-            {save.isSuccess && !dirty ? "Guardado ✓" : dirty ? "Cambios sin guardar" : ""}
+            {save.isSuccess && !dirty
+              ? "Guardado ✓"
+              : dirty
+                ? "Cambios sin guardar"
+                : ""}
           </span>
         </div>
 
@@ -810,27 +1017,27 @@ function EditorForm({ article, categories }: { article: Article | null; categori
         )}
       </div>
     </form>
-  )
+  );
 }
 
 export default function ArticleEditorPage() {
-  const { id } = useParams<{ id: string }>()
-  const categories = useCategories()
+  const { id } = useParams<{ id: string }>();
+  const categories = useCategories();
   const articleQuery = useQuery({
     queryKey: ["admin-article", id],
     queryFn: () => fetchAdminArticle(id ?? ""),
     enabled: Boolean(id),
-  })
+  });
 
   if (categories.isPending || (id && articleQuery.isPending)) {
-    return <p className="text-muted-foreground">Cargando…</p>
+    return <p className="text-muted-foreground">Cargando…</p>;
   }
   if (categories.isError || articleQuery.isError) {
     return (
       <PageMessage title="Algo ha fallado">
         No se ha podido cargar el editor. Vuelve a intentarlo.
       </PageMessage>
-    )
+    );
   }
   if (id && !articleQuery.data) {
     return (
@@ -839,7 +1046,7 @@ export default function ArticleEditorPage() {
           Volver a la lista
         </Link>
       </PageMessage>
-    )
+    );
   }
   if (categories.data.length === 0) {
     return (
@@ -848,7 +1055,7 @@ export default function ArticleEditorPage() {
           Ir a Secciones
         </Link>
       </PageMessage>
-    )
+    );
   }
 
   return (
@@ -857,5 +1064,5 @@ export default function ArticleEditorPage() {
       article={id ? (articleQuery.data ?? null) : null}
       categories={categories.data}
     />
-  )
+  );
 }
