@@ -22,7 +22,9 @@ import {
 } from "@/lib/lineup-store";
 import LineupTeamPanel from "./LineupTeamPanel";
 import PhotoField from "./PhotoField";
+import FaceFraming from "./FaceFraming";
 import { buttonClass, inputClass, primaryButtonClass } from "./ui";
+import ImproveLineupPhotos from "./ImproveLineupPhotos"
 
 interface Props {
   value: LineupData;
@@ -173,11 +175,13 @@ export default function LineupEditor({ value, sourceId, onChange }: Props) {
 
   // Foto nueva de un jugador; si viene de la búsqueda, se rellenan también su nombre y dorsal
   function setPhoto(index: number, url: string, hit?: PlayerHit) {
+    const reset = { zoom: undefined, fx: undefined, fy: undefined };
     const players = value.players.map((p, i) => {
       if (i !== index) return p;
-      if (!hit) return { ...p, photo: url };
+      if (!hit) return { ...p, photo: url, ...reset };
       return {
         ...p,
+        ...reset,
         photo: url,
         name: p.name || hit.name,
         number: p.number || hit.number.replace(/\D/g, "").slice(0, 2),
@@ -460,6 +464,9 @@ export default function LineupEditor({ value, sourceId, onChange }: Props) {
                             name: chosen.name,
                             number: chosen.number,
                             photo: chosen.photo,
+                            zoom: undefined,
+                            fx: undefined,
+                            fy: undefined,
                           });
                         }
                       }}
@@ -495,6 +502,13 @@ export default function LineupEditor({ value, sourceId, onChange }: Props) {
                 searchName={p.name}
                 onChange={(url, hit) => setPhoto(i, url, hit)}
               />
+              {p.photo && (
+                <FaceFraming
+                  player={p}
+                  label={`del jugador ${i + 1}`}
+                  onChange={(patch) => setPlayer(i, patch)}
+                />
+              )}
             </li>
           ))}
         </ul>
@@ -511,6 +525,7 @@ export default function LineupEditor({ value, sourceId, onChange }: Props) {
         )}
       </div>
 
+      <ImproveLineupPhotos value={value} onApply={set} />
       <div>
         <h3 className="font-display text-xl font-bold italic uppercase">
           Vista <span className="text-azul">previa</span>

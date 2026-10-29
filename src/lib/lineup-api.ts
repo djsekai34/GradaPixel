@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from "@supabase/supabase-js"
 import { uploadMedia } from "@/lib/api"
+import { OPTIMIZED_MAX, prepareCrest, prepareFace, type PrepMode } from "@/lib/image-prep"
 import { supabase } from "@/lib/supabase"
 
 export interface PlayerHit {
@@ -73,20 +74,63 @@ function isOwnMedia(url: string): boolean {
   return Boolean(base && url.startsWith(`${base}/storage/v1/object/public/`))
 }
 
-// Descarga una foto de cualquier web a través del servidor y la guarda en tu almacenamiento.
-// Hace falta para que la imagen final se pueda generar (las fotos de otras webs bloquean la descarga).
-export async function importImage(imageUrl: string): Promise<string> {
-  const url = imageUrl.trim()
-  if (isOwnMedia(url)) return url
+function toFile(blob: Blob, name: string): File {
+  const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg"
+  return new File([blob], `${name}.${ext}`, { type: blob.type })
+}
 
-  const data = await call({ action: "image", url })
+async function prepare(blob: Blob, mode: PrepMode): Promise<Blob> {
+  try {
+    return mode === "face" ? await prepareFace(blob) : await prepareCrest(blob)
+  } catch {
+    throw new Error("No se ha podido procesar la foto. Prueba con otra imagen (JPG, PNG o WebP).")
+  }
+}
+
+// Descarga una foto de cualquier web a través del servidor (las fotos de otras webs bloquean la descarga directa)
+async function downloadBlob(imageUrl: string): Promise<Blob> {
+  const data = await call({ action: "image", url: imageUrl })
   const o = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>
   if (typeof o.contentType !== "string" || typeof o.base64 !== "string") {
     throw new Error("La foto recibida no es válida.")
   }
-
   const response = await fetch(`data:${o.contentType};base64,${o.base64}`)
-  const blob = await response.blob()
-  const ext = o.contentType === "image/png" ? "png" : o.contentType === "image/webp" ? "webp" : "jpg"
-  return uploadMedia(new File([blob], `foto.${ext}`, { type: o.contentType }), "image")
+  return response.blob()
+}
+
+const nameFor = (mode: PrepMode) => (mode === "face" ? "jugador" : "escudo")
+
+// Pega un enlace: se descarga, se recorta/reduce y se guarda en tu almacenamiento
+export async function importImage(imageUrl: string, mode: PrepMode): Promise<string> {
+  const url = imageUrl.trim()
+  if (isOwnMedia(url)) return url
+
+  const prepared = await prepare(await downloadBlob(url), mode)
+  return uploadMedia(toFile(prepared, nameFor(mode)), "image")
+}
+
+// Sube un archivo de tu ordenador: se recorta/reduce y se guarda
+export async function uploadPhoto(file: File, mode: PrepMode): Promise<string> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Formato no permitido. Usa JPG, PNG o WebP.")
+  }
+  const prepared = await prepare(file, mode)
+  return uploadMedia(toFile(prepared, nameFor(mode)), "image")
+}
+
+// Rehace una foto grande que ya está en tu almacenamiento. Devuelve null si ya estaba optimizada.
+export async function optimizeStoredImage(url: string, mode: PrepMode): Promise<string | null> {
+  if (!isOwnMedia(url)) return null
+
+  const res = await fetch(url)
+  if (!res.ok) throw new Error("No se ha podido leer la foto.")
+  const blob = await res.blob()
+
+  const bitmap = await createImageBitmap(blob)
+  const big = Math.max(bitmap.width, bitmap.height) > OPTIMIZED_MAX
+  bitmap.close()
+  if (!big) return null
+
+  const prepared = await prepare(blob, mode)
+  return uploadMedia(toFile(prepared, nameFor(mode)), "image")
 }

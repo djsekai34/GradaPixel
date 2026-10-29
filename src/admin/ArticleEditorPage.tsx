@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -231,6 +231,9 @@ function EditorForm({
   const [dirty, setDirty] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
     const [pickingLineup, setPickingLineup] = useState(false);
+  // Bloques achicados (solo en pantalla: no se guardan con el artículo)
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const moveFocus = useRef<{ id: string; dir: "up" | "down" } | null>(null);
       // Si no es null, la alineación nueva se coloca justo detrás de ese bloque, al lado de él
   const [lineupAfter, setLineupAfter] = useState<number | null>(null)
   const [notice, setNotice] = useState<string | null>(() =>
@@ -286,6 +289,9 @@ function EditorForm({
     setDirty(true);
   }
   function moveBlock(index: number, direction: -1 | 1) {
+    const id = blocks[index]?._id;
+    if (id) moveFocus.current = { id, dir: direction === -1 ? "up" : "down" };
+
     setBlocks((prev) => {
       const target = index + direction;
       if (target < 0 || target >= prev.length) return prev;
@@ -295,6 +301,35 @@ function EditorForm({
     });
     setDirty(true);
   }
+
+  function toggleCollapsed(id: string) {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function collapseAll() {
+    setCollapsed(new Set(blocks.map((b) => b._id)));
+  }
+
+  function expandAll() {
+    setCollapsed(new Set());
+  }
+
+  // Tras mover un bloque, el foco se queda en su botón de mover para poder seguir pulsando
+  useEffect(() => {
+    const m = moveFocus.current;
+    if (!m) return;
+    moveFocus.current = null;
+    const find = (dir: string) =>
+      document.querySelector<HTMLButtonElement>(`[data-move="${m.id}-${dir}"]`);
+    const same = find(m.dir);
+    const target = same && !same.disabled ? same : find(m.dir === "up" ? "down" : "up");
+    target?.focus();
+  }, [blocks]);
   function removeBlock(index: number) {
     setBlocks((prev) => prev.filter((_, i) => i !== index));
     setDirty(true);
@@ -470,7 +505,20 @@ function EditorForm({
     const content = blocks.filter((b) => !isEmptyText(b));
     const found = getProblems(form, finalSlug, content, scheduling);
     setProblems(found);
-    if (found.length > 0) return;
+    if (found.length > 0) {
+      // Los bloques con avisos se despliegan, para poder verlos y arreglarlos
+      setCollapsed((prev) => {
+        if (prev.size === 0) return prev;
+        const next = new Set(prev);
+        for (const p of found) {
+          const m = /^Bloque (\d+):/.exec(p);
+          const id = m ? content[Number(m[1]) - 1]?._id : undefined;
+          if (id) next.delete(id);
+        }
+        return next;
+      });
+      return;
+    }
 
     setNotice(null);
     save.mutate({
@@ -811,6 +859,30 @@ function EditorForm({
           </p>
         )}
 
+        {blocks.length > 1 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={collapseAll}
+              disabled={blocks.every((b) => collapsed.has(b._id))}
+              className={buttonClass}
+            >
+              Achicar todos
+            </button>
+            <button
+              type="button"
+              onClick={expandAll}
+              disabled={!blocks.some((b) => collapsed.has(b._id))}
+              className={buttonClass}
+            >
+              Desplegar todos
+            </button>
+            <span className="text-xs text-muted-foreground">
+              {blocks.filter((b) => collapsed.has(b._id)).length} de {blocks.length} achicados
+            </span>
+          </div>
+        )}
+
         <ul className="mt-4 space-y-3">
           {blocks.map((b, i) => (
             <BlockEditor
@@ -819,6 +891,8 @@ function EditorForm({
               index={i}
               isFirst={i === 0}
               isLast={i === blocks.length - 1}
+              collapsed={collapsed.has(b._id)}
+              onToggleCollapse={() => toggleCollapsed(b._id)}
               nextIsLineup={blocks[i + 1]?.type === "lineup"}
               pairedWithPrev={pairedWithPrevious(blocks, i)}
               onAddPair={() => {

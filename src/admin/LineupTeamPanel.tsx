@@ -11,6 +11,7 @@ import {
 } from "@/lib/lineup-store"
 import PhotoField from "./PhotoField"
 import { buttonClass, dangerButtonClass, inputClass, primaryButtonClass } from "./ui"
+import ImproveRosterPhotos from "./ImproveRosterPhotos"
 
 interface Props {
   value: LineupData
@@ -58,6 +59,9 @@ function Roster({ teamId, teamName }: { teamId: string; teamName: string }) {
         )}
 
         <ul className="space-y-1.5">
+             {roster.data && roster.data.length > 0 && (
+          <ImproveRosterPhotos teamId={teamId} players={roster.data} />
+        )}
           {roster.data?.map((p) => (
             <li key={p.id} className="flex items-center gap-3 border border-border p-2">
               {p.photo ? (

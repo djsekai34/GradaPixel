@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { Link as LinkIcon, Search, X } from "lucide-react"
-import { uploadMedia } from "@/lib/api"
-import { importImage, searchPlayers, type PlayerHit } from "@/lib/lineup-api"
+import type { PrepMode } from "@/lib/image-prep"
+import { importImage, searchPlayers, uploadPhoto, type PlayerHit } from "@/lib/lineup-api"
 import { buttonClass, dangerButtonClass, inputClass } from "./ui"
 
 interface Props {
@@ -23,6 +23,9 @@ export default function PhotoField({ label, value, onChange, shape = "round", se
   const [link, setLink] = useState("")
   const [hits, setHits] = useState<PlayerHit[] | null>(null)
 
+  // Las caras se recortan a cabeza y hombros; los escudos solo se reducen
+  const mode: PrepMode = shape === "round" ? "face" : "crest"
+
   const thumbClass =
     shape === "round"
       ? "size-11 shrink-0 rounded-full border border-border object-cover"
@@ -33,7 +36,7 @@ export default function PhotoField({ label, value, onChange, shape = "round", se
     setBusy("upload")
     setMessage(null)
     try {
-      onChange(await uploadMedia(file, "image"))
+      onChange(await uploadPhoto(file, mode))
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "No se ha podido subir la foto.")
     } finally {
@@ -50,7 +53,7 @@ export default function PhotoField({ label, value, onChange, shape = "round", se
     setBusy("link")
     setMessage(null)
     try {
-      onChange(await importImage(url))
+      onChange(await importImage(url, mode))
       setLink("")
       setShowLink(false)
     } catch (e) {
@@ -86,7 +89,7 @@ export default function PhotoField({ label, value, onChange, shape = "round", se
     setBusy("import")
     setMessage(null)
     try {
-      onChange(await importImage(url), hit)
+      onChange(await importImage(url, "face"), hit)
       setHits(null)
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "No se ha podido importar la foto.")
@@ -131,7 +134,7 @@ export default function PhotoField({ label, value, onChange, shape = "round", se
           onClick={() => fileRef.current?.click()}
           className={buttonClass}
         >
-          {busy === "upload" ? "Subiendo…" : "Subir"}
+          {busy === "upload" ? "Procesando…" : "Subir"}
         </button>
         <button
           type="button"
@@ -174,7 +177,7 @@ export default function PhotoField({ label, value, onChange, shape = "round", se
           <input
             aria-label={`Enlace de ${label.toLowerCase()}`}
             value={link}
-            placeholder="https://…/foto.jpg"
+            placeholder="https://…/foto.png"
             onChange={(e) => setLink(e.target.value)}
             onKeyDown={(e) => {
               // Intro usa el enlace, y no guarda todo el artículo
@@ -186,14 +189,14 @@ export default function PhotoField({ label, value, onChange, shape = "round", se
             className={`${inputClass} min-w-56 flex-1`}
           />
           <button type="button" disabled={working} onClick={() => void useLink()} className={buttonClass}>
-            {busy === "link" ? "Descargando…" : "Usar enlace"}
+            {busy === "link" ? "Procesando…" : "Usar enlace"}
           </button>
         </div>
       )}
 
       {busy === "import" && (
         <p role="status" className="text-xs text-muted-foreground">
-          Descargando la foto…
+          Descargando y preparando la foto…
         </p>
       )}
       {message && (
