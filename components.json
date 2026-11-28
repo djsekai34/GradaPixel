@@ -13,10 +13,10 @@
   "iconLibrary": "phosphor",
   "rtl": false,
   "aliases": {
-    "components": "@/components",
-    "utils": "@/lib/utils",
-    "ui": "@/components/ui",
-    "lib": "@/lib",
+    "components": "@/componentes",
+  "utils": "@/biblioteca/utils",
+  "ui": "@/componentes/ui",
+  "lib": "@/biblioteca",
     "hooks": "@/hooks"
   },
   "menuColor": "default",

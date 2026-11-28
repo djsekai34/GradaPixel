@@ -7,23 +7,23 @@ import "@fontsource/barlow-condensed/700-italic.css";
 import "@fontsource/merriweather/400.css";
 import "@fontsource/merriweather/700.css";
 import "./index.css";
-import App from "./App";
-import ConsentProvider from "@/components/consents/consentProvider";
+import Aplicacion from "./Aplicacion";
+import ProveedorConsentimiento from "@/componentes/consentimiento/ProveedorConsentimiento";
 import "@fontsource/atkinson-hyperlegible/400.css";
 import "@fontsource/atkinson-hyperlegible/700.css";
-import LanguageProvider from "@/components/language/LanguageProvider";
+import ProveedorIdioma from "@/componentes/idioma/ProveedorIdioma";
 
-const queryClient = new QueryClient();
+const clienteConsulta = new QueryClient();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={clienteConsulta}>
       <BrowserRouter>
-        <LanguageProvider>
-          <ConsentProvider>
-            <App />
-          </ConsentProvider>
-        </LanguageProvider>
+        <ProveedorIdioma>
+          <ProveedorConsentimiento>
+            <Aplicacion />
+          </ProveedorConsentimiento>
+        </ProveedorIdioma>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

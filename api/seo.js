@@ -1,11 +1,11 @@
 // Añade las etiquetas de previsualización (Open Graph y Twitter) al HTML de cada artículo.
 // Los programas de X, WhatsApp o Facebook no ejecutan JavaScript: necesitan verlas en el HTML.
 
-const SITE_NAME = "Grada Pixel"
+const NOMBRE_SITIO = "Grada Pixel"
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
-function escapeHtml(value) {
-  return String(value)
+function escaparHtml(valor) {
+  return String(valor)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -13,21 +13,21 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;")
 }
 
-function shorten(text, max) {
-  const t = String(text ?? "").replace(/\s+/g, " ").trim()
-  return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t
+function acortar(texto, maximo) {
+  const t = String(texto ?? "").replace(/\s+/g, " ").trim()
+  return t.length > maximo ? t.slice(0, maximo - 1).trimEnd() + "…" : t
 }
 
-function httpsUrl(value) {
+function urlHttps(valor) {
   try {
-    const u = new URL(String(value))
+    const u = new URL(String(valor))
     return u.protocol === "https:" ? u.href : null
   } catch {
     return null
   }
 }
 
-async function getArticle(slug) {
+async function obtenerArticulo(slug) {
   const base = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
   const key = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
   if (!base || !key) return null
@@ -38,25 +38,25 @@ async function getArticle(slug) {
     `?select=title,excerpt,image_url,image_alt,published_at` +
     `&slug=eq.${encodeURIComponent(slug)}&status=eq.published&limit=1`
 
-  const res = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
-  if (!res.ok) return null
-  const rows = await res.json()
-  return Array.isArray(rows) && rows.length > 0 ? rows[0] : null
+  const resp = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+  if (!resp.ok) return null
+  const filas = await resp.json()
+  return Array.isArray(filas) && filas.length > 0 ? filas[0] : null
 }
 
-function buildTags({ title, description, url, image, imageAlt, published }) {
-  const t = escapeHtml(title)
-  const d = escapeHtml(description)
-  const u = escapeHtml(url)
-  const i = escapeHtml(image)
-  const a = escapeHtml(imageAlt)
+function construirEtiquetas({ title: titulo, description: descripcion, url, image: imagen, imageAlt: altImagen, published: publicado }) {
+  const t = escaparHtml(titulo)
+  const d = escaparHtml(descripcion)
+  const u = escaparHtml(url)
+  const i = escaparHtml(imagen)
+  const a = escaparHtml(altImagen)
 
-  const lines = [
+  const lineas = [
     `<title>${t}</title>`,
     `<meta name="description" content="${d}">`,
     `<link rel="canonical" href="${u}">`,
     `<meta property="og:type" content="article">`,
-    `<meta property="og:site_name" content="${escapeHtml(SITE_NAME)}">`,
+    `<meta property="og:site_name" content="${escaparHtml(NOMBRE_SITIO)}">`,
     `<meta property="og:locale" content="es_ES">`,
     `<meta property="og:title" content="${t}">`,
     `<meta property="og:description" content="${d}">`,
@@ -70,76 +70,76 @@ function buildTags({ title, description, url, image, imageAlt, published }) {
     `<meta name="twitter:image:alt" content="${a}">`,
   ]
 
-  if (published) {
-    lines.push(`<meta property="article:published_time" content="${escapeHtml(published)}">`)
+  if (publicado) {
+    lineas.push(`<meta property="article:published_time" content="${escaparHtml(publicado)}">`)
   }
-  return lines.join("\n    ")
+  return lineas.join("\n    ")
 }
 
 // Quita las etiquetas por defecto del index.html y pone las del artículo
-function inject(html, tags) {
-  const cleaned = html
+function inyectar(html, etiquetasMeta) {
+  const limpiado = html
     .replace(/<title>[\s\S]*?<\/title>/gi, "")
     .replace(/<meta\s+(?:property|name)=["'](?:og:[^"']*|twitter:[^"']*|description)["'][^>]*>\s*/gi, "")
     .replace(/<link\s+rel=["']canonical["'][^>]*>\s*/gi, "")
 
-  return cleaned.replace(/<\/head>/i, () => `    ${tags}\n  </head>`)
+  return limpiado.replace(/<\/head>/i, () => `    ${etiquetasMeta}\n  </head>`)
 }
 
-export default async function handler(req, res) {
-  const raw = Array.isArray(req.query?.slug) ? req.query.slug[0] : req.query?.slug
-  const slug = typeof raw === "string" ? raw : ""
-  const origin = `https://${req.headers.host}`
+export default async function manejador(peticion, resp) {
+  const bruto = Array.isArray(peticion.query?.slug) ? peticion.query.slug[0] : peticion.query?.slug
+  const slug = typeof bruto === "string" ? bruto : ""
+  const posicionesOriginales = `https://${peticion.headers.host}`
 
   let html
   try {
-    const page = await fetch(`${origin}/index.html`)
-    if (!page.ok) throw new Error(`index.html ${page.status}`)
-    html = await page.text()
+    const pagina = await fetch(`${posicionesOriginales}/index.html`)
+    if (!pagina.ok) throw new Error(`index.html ${pagina.status}`)
+    html = await pagina.text()
   } catch (e) {
     console.error("No se pudo cargar index.html", e)
-    res.status(500).send("No se ha podido cargar la página.")
+    resp.status(500).send("No se ha podido cargar la página.")
     return
   }
 
-  let article = null
+  let articulo = null
   if (SLUG.test(slug)) {
     try {
-      article = await getArticle(slug)
+      articulo = await obtenerArticulo(slug)
     } catch (e) {
       console.error("No se pudo leer el artículo", e)
     }
   }
 
-  let out = html
-  if (article) {
-    const title = `${shorten(article.title, 90)} | ${SITE_NAME}`
-    const description = shorten(article.excerpt, 200) || `Lee este artículo en ${SITE_NAME}.`
-    const image = httpsUrl(article.image_url) || `${origin}/og-default.png`
-    const imageAlt = shorten(article.image_alt, 200) || article.title
+  let salida = html
+  if (articulo) {
+    const titulo = `${acortar(articulo.title, 90)} | ${NOMBRE_SITIO}`
+    const descripcion = acortar(articulo.excerpt, 200) || `Lee este artículo en ${NOMBRE_SITIO}.`
+    const imagen = urlHttps(articulo.image_url) || `${posicionesOriginales}/og-default.png`
+    const altImagen = acortar(articulo.image_alt, 200) || articulo.title
 
-    let published = null
-    const date = new Date(article.published_at)
-    if (!Number.isNaN(date.getTime())) published = date.toISOString()
+    let publicado = null
+    const fecha = new Date(articulo.published_at)
+    if (!Number.isNaN(fecha.getTime())) publicado = fecha.toISOString()
 
-    out = inject(
+    salida = inyectar(
       html,
-      buildTags({
-        title,
-        description,
-        url: `${origin}/articulo/${slug}`,
-        image,
-        imageAlt,
-        published,
+      construirEtiquetas({
+        title: titulo,
+        description: descripcion,
+        url: `${posicionesOriginales}/articulo/${slug}`,
+        image: imagen,
+        imageAlt: altImagen,
+        published: publicado,
       })
     )
   }
 
-  res.setHeader("Content-Type", "text/html; charset=utf-8")
+  resp.setHeader("Content-Type", "text/html; charset=utf-8")
   // Los programas de las redes y Vercel guardan la respuesta unos minutos: la web no se satura
-  res.setHeader(
+  resp.setHeader(
     "Cache-Control",
-    article ? "public, s-maxage=300, stale-while-revalidate=3600" : "public, s-maxage=60"
+    articulo ? "public, s-maxage=300, stale-while-revalidate=3600" : "public, s-maxage=60"
   )
-  res.status(200).send(out)
+  resp.status(200).send(salida)
 }
