@@ -1,88 +1,88 @@
 import { createClient } from "jsr:@supabase/supabase-js@2"
-import { env } from "../_shared/config.ts"
-import { corsFor, json, UUID } from "../_shared/http.ts"
+import { entorno } from "../_compartido/configuracion.ts"
+import { corsPara, json, UUID } from "../_compartido/http.ts"
 
-const DEEPL_KEY = (Deno.env.get("DEEPL_API_KEY") ?? "").trim()
+const CLAVE_DEEPL = (Deno.env.get("DEEPL_API_KEY") ?? "").trim()
 // Las claves gratuitas terminan en «:fx» y usan otra dirección
-const DEEPL_URL = DEEPL_KEY.endsWith(":fx")
+const URL_DEEPL = CLAVE_DEEPL.endsWith(":fx")
   ? "https://api-free.deepl.com/v2/translate"
   : "https://api.deepl.com/v2/translate"
-const DEEPL_USAGE_URL = DEEPL_URL.replace("/translate", "/usage")
+const URL_USO_DEEPL = URL_DEEPL.replace("/translate", "/usage")
 
-const MAX_CHARS_PER_ARTICLE = 100_000
-const NUMERIC_ONLY = /^[\d\s.,:;%+\-–—/()€$£'"]+$/
+const MAXIMO_CARACTERES_POR_ARTICULO = 100_000
+const SOLO_NUMERICO = /^[\d\s.,:;%+\-–—/()€$£'"]+$/
 
-const admin = createClient(env.supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
+const admin = createClient(entorno.supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
   auth: { persistSession: false },
 })
 
-class DeepLError extends Error {
+class ErrorDeepL extends Error {
   status: number
-  constructor(message: string, status: number) {
-    super(message)
-    this.status = status
+  constructor(mensaje: string, estado: number) {
+    super(mensaje)
+    this.status = estado
   }
 }
 
-async function requestDeepl(chunk: string[], html: boolean, attempt = 0): Promise<string[]> {
-  const res = await fetch(DEEPL_URL, {
+async function solicitarDeepl(fragmento: string[], html: boolean, intento = 0): Promise<string[]> {
+  const resp = await fetch(URL_DEEPL, {
     method: "POST",
-    headers: { Authorization: `DeepL-Auth-Key ${DEEPL_KEY}`, "Content-Type": "application/json" },
+    headers: { Authorization: `DeepL-Auth-Key ${CLAVE_DEEPL}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      text: chunk,
+      text: fragmento,
       source_lang: "ES",
       target_lang: "EN-GB", // inglés británico: «fútbol» sale como «football»
       ...(html ? { tag_handling: "html" } : {}),
     }),
   })
 
-  if (res.status === 429 && attempt < 2) {
-    await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)))
-    return requestDeepl(chunk, html, attempt + 1)
+  if (resp.status === 429 && intento < 2) {
+    await new Promise((resolver) => setTimeout(resolver, 1500 * (intento + 1)))
+    return solicitarDeepl(fragmento, html, intento + 1)
   }
-  if (!res.ok) throw new DeepLError(`DeepL ${res.status}`, res.status)
+  if (!resp.ok) throw new ErrorDeepL(`DeepL ${resp.status}`, resp.status)
 
-  const data: unknown = await res.json()
-  const list =
-    typeof data === "object" && data !== null && "translations" in data && Array.isArray(data.translations)
-      ? (data.translations as unknown[])
+  const datos: unknown = await resp.json()
+  const lista =
+    typeof datos === "object" && datos !== null && "translations" in datos && Array.isArray(datos.translations)
+      ? (datos.translations as unknown[])
       : []
-  if (list.length !== chunk.length) throw new DeepLError("Respuesta incompleta", 502)
+  if (lista.length !== fragmento.length) throw new ErrorDeepL("Respuesta incompleta", 502)
 
-  return list.map((t) =>
+  return lista.map((t) =>
     typeof t === "object" && t !== null && "text" in t && typeof t.text === "string" ? t.text : ""
   )
 }
 
 // DeepL admite hasta 50 textos por petición: se envían en grupos
-async function deepl(texts: string[], html: boolean): Promise<string[]> {
-  const out: string[] = []
+async function deepl(textos: string[], html: boolean): Promise<string[]> {
+  const salida: string[] = []
   let i = 0
-  while (i < texts.length) {
-    const chunk: string[] = []
-    let size = 0
-    while (i < texts.length && chunk.length < 40 && size + texts[i].length < 60_000) {
-      chunk.push(texts[i])
-      size += texts[i].length
+  while (i < textos.length) {
+    const fragmento: string[] = []
+    let tamano = 0
+    while (i < textos.length && fragmento.length < 40 && tamano + textos[i].length < 60_000) {
+      fragmento.push(textos[i])
+      tamano += textos[i].length
       i++
     }
-    if (chunk.length === 0) {
-      chunk.push(texts[i])
+    if (fragmento.length === 0) {
+      fragmento.push(textos[i])
       i++
     }
-    out.push(...(await requestDeepl(chunk, html)))
+    salida.push(...(await solicitarDeepl(fragmento, html)))
   }
-  return out
+  return salida
 }
 
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(digest))
+async function sha256(texto: string): Promise<string> {
+  const resumenCriptografico = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto))
+  return Array.from(new Uint8Array(resumenCriptografico))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("")
 }
 
-const KNOWN: Record<string, string> = {
+const CONOCIDOS: Record<string, string> = {
   futbol: "Football",
   baloncesto: "Basketball",
   "lucha libre": "Wrestling",
@@ -94,7 +94,7 @@ const KNOWN: Record<string, string> = {
   opinion: "Opinion",
   entrevistas: "Interviews",
 }
-const plainKey = (s: string) =>
+const clavePlana = (s: string) =>
   s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -102,58 +102,58 @@ const plainKey = (s: string) =>
     .trim()
 
 // Los nombres de las secciones que aún no tienen inglés se rellenan solos
-async function syncCategories() {
-  const { data, error } = await admin.from("categories").select("slug,name").is("name_en", null)
+async function sincronizarCategorias() {
+  const { data: datos, error } = await admin.from("categories").select("slug,name").is("name_en", null)
   if (error) throw error
-  const rows = (data ?? []) as { slug: string; name: string }[]
-  if (rows.length === 0) return
+  const filas = (datos ?? []) as { slug: string; name: string }[]
+  if (filas.length === 0) return
 
-  const unknown = rows.filter((r) => !KNOWN[plainKey(r.name)])
-  const translated = unknown.length > 0 ? await deepl(unknown.map((r) => r.name), false) : []
-  const bySlug = new Map(unknown.map((r, i) => [r.slug, translated[i]]))
+  const desconocido = filas.filter((r) => !CONOCIDOS[clavePlana(r.name)])
+  const traducido = desconocido.length > 0 ? await deepl(desconocido.map((r) => r.name), false) : []
+  const porSlug = new Map(desconocido.map((r, i) => [r.slug, traducido[i]]))
 
-  for (const r of rows) {
-    const en = KNOWN[plainKey(r.name)] ?? bySlug.get(r.slug) ?? ""
+  for (const r of filas) {
+    const en = CONOCIDOS[clavePlana(r.name)] ?? porSlug.get(r.slug) ?? ""
     if (en) await admin.from("categories").update({ name_en: en.slice(0, 80) }).eq("slug", r.slug)
   }
 }
 
-interface Item {
+interface Elemento {
   text: string
-  set: (value: string) => void
+  set: (valor: string) => void
 }
 
-Deno.serve(async (req) => {
-  const cors = corsFor(req)
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors })
-  if (req.method !== "POST") return json({ error: "Método no permitido" }, 405, cors)
+Deno.serve(async (peticion) => {
+  const cors = corsPara(peticion)
+  if (peticion.method === "OPTIONS") return new Response("ok", { headers: cors })
+  if (peticion.method !== "POST") return json({ error: "Método no permitido" }, 405, cors)
 
   try {
     // Solo un administrador con sesión iniciada
-    const userClient = createClient(env.supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
-      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+    const clienteUsuario = createClient(entorno.supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+      global: { headers: { Authorization: peticion.headers.get("Authorization") ?? "" } },
       auth: { persistSession: false },
     })
-    const { data: isAdmin, error: adminError } = await userClient.rpc("is_admin")
-    if (adminError || isAdmin !== true) return json({ error: "No autorizado." }, 403, cors)
+    const { data: esAdmin, error: errorAdmin } = await clienteUsuario.rpc("is_admin")
+    if (errorAdmin || esAdmin !== true) return json({ error: "No autorizado." }, 403, cors)
 
-    if (!DEEPL_KEY) {
+    if (!CLAVE_DEEPL) {
       return json({ error: "Falta DEEPL_API_KEY en los secretos de Supabase." }, 500, cors)
     }
 
-    let raw: unknown
+    let bruto: unknown
     try {
-      raw = await req.json()
+      bruto = await peticion.json()
     } catch {
       return json({ error: "Petición no válida." }, 400, cors)
     }
-    const body = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>
+    const cuerpo = (typeof bruto === "object" && bruto !== null ? bruto : {}) as Record<string, unknown>
 
     // Cuánta cuota del mes se ha gastado
-    if (body.action === "usage") {
-      const res = await fetch(DEEPL_USAGE_URL, { headers: { Authorization: `DeepL-Auth-Key ${DEEPL_KEY}` } })
-      if (!res.ok) return json({ error: "No se ha podido consultar el uso de DeepL." }, 502, cors)
-      const d = ((await res.json()) ?? {}) as Record<string, unknown>
+    if (cuerpo.action === "usage") {
+      const resp = await fetch(URL_USO_DEEPL, { headers: { Authorization: `DeepL-Auth-Key ${CLAVE_DEEPL}` } })
+      if (!resp.ok) return json({ error: "No se ha podido consultar el uso de DeepL." }, 502, cors)
+      const d = ((await resp.json()) ?? {}) as Record<string, unknown>
       return json(
         { ok: true, used: Number(d.character_count ?? 0), limit: Number(d.character_limit ?? 0) },
         200,
@@ -161,67 +161,67 @@ Deno.serve(async (req) => {
       )
     }
 
-    const articleId = body.articleId
-    if (typeof articleId !== "string" || !UUID.test(articleId)) {
+    const idArticulo = cuerpo.articleId
+    if (typeof idArticulo !== "string" || !UUID.test(idArticulo)) {
       return json({ error: "Artículo no válido." }, 400, cors)
     }
-    const force = body.force === true
+    const forzar = cuerpo.force === true
 
-    const { data: article, error: readError } = await admin
+    const { data: articulo, error: leerError } = await admin
       .from("articles")
       .select("id,title,excerpt,image_alt,content,updated_at")
-      .eq("id", articleId)
+      .eq("id", idArticulo)
       .maybeSingle()
-    if (readError) throw readError
-    if (!article) return json({ error: "Artículo no encontrado." }, 404, cors)
+    if (leerError) throw leerError
+    if (!articulo) return json({ error: "Artículo no encontrado." }, 404, cors)
 
-    await syncCategories()
+    await sincronizarCategorias()
 
     // Si el texto no ha cambiado desde la última traducción, no se gasta nada
-    const content: Record<string, unknown>[] = structuredClone(
-      Array.isArray(article.content) ? article.content : []
+    const contenido: Record<string, unknown>[] = structuredClone(
+      Array.isArray(articulo.content) ? articulo.content : []
     )
-    const hash = await sha256(JSON.stringify([article.title, article.excerpt, article.image_alt, article.content]))
+    const huella = await sha256(JSON.stringify([articulo.title, articulo.excerpt, articulo.image_alt, articulo.content]))
 
-    if (!force) {
-      const { data: existing } = await admin
+    if (!forzar) {
+      const { data: existente } = await admin
         .from("article_translations")
         .select("source_hash")
-        .eq("article_id", article.id)
+        .eq("article_id", articulo.id)
         .eq("lang", "en")
         .maybeSingle()
-      if (existing && existing.source_hash === hash) {
+      if (existente && existente.source_hash === huella) {
         // Aunque el texto no haya cambiado, se anota que la traducción está al día con la última edición
         await admin
           .from("article_translations")
-          .update({ source_updated_at: article.updated_at })
-          .eq("article_id", article.id)
+          .update({ source_updated_at: articulo.updated_at })
+          .eq("article_id", articulo.id)
           .eq("lang", "en")
         return json({ ok: true, status: "unchanged" }, 200, cors)
       }
     }
 
     // Se reúnen todos los textos que hay que traducir
-    const result = {
-      title: String(article.title ?? ""),
-      excerpt: String(article.excerpt ?? ""),
-      image_alt: String(article.image_alt ?? ""),
+    const resultado = {
+      title: String(articulo.title ?? ""),
+      excerpt: String(articulo.excerpt ?? ""),
+      image_alt: String(articulo.image_alt ?? ""),
     }
-    const plain: Item[] = []
-    const html: Item[] = []
+    const plano: Elemento[] = []
+    const html: Elemento[] = []
 
-    const addPlain = (text: unknown, set: (v: string) => void) => {
-      if (typeof text === "string" && text.trim() !== "" && !NUMERIC_ONLY.test(text.trim())) {
-        plain.push({ text, set })
+    const agregarPlano = (texto: unknown, establecer: (v: string) => void) => {
+      if (typeof texto === "string" && texto.trim() !== "" && !SOLO_NUMERICO.test(texto.trim())) {
+        plano.push({ text: texto, set: establecer })
       }
     }
 
-    addPlain(result.title, (v) => (result.title = v))
-    addPlain(result.excerpt, (v) => (result.excerpt = v))
-    addPlain(result.image_alt, (v) => (result.image_alt = v))
+    agregarPlano(resultado.title, (v) => (resultado.title = v))
+    agregarPlano(resultado.excerpt, (v) => (resultado.excerpt = v))
+    agregarPlano(resultado.image_alt, (v) => (resultado.image_alt = v))
 
-    for (const b of content) {
-      const field = (key: string) => addPlain(b[key], (v) => (b[key] = v))
+    for (const b of contenido) {
+      const campo = (key: string) => agregarPlano(b[key], (v) => (b[key] = v))
       switch (b.type) {
         case "richtext":
           if (typeof b.html === "string" && b.html.trim() !== "") {
@@ -231,68 +231,76 @@ Deno.serve(async (req) => {
         case "paragraph":
         case "heading":
         case "quote":
-          field("text") // el autor de una cita es un nombre: no se traduce
+          campo("text") // el autor de una cita es un nombre: no se traduce
           break
         case "image":
-          field("alt")
-          field("caption")
+          campo("alt")
+          campo("caption")
           break
         case "video":
         case "upload-video":
-          field("title")
-          field("caption")
+          campo("title")
+          campo("caption")
           break
         case "tweet":
-          field("caption")
+          campo("caption")
           break
         case "table":
-          field("caption")
+          campo("caption")
           if (Array.isArray(b.rows)) {
-            for (const row of b.rows) {
-              if (Array.isArray(row)) row.forEach((cell, c) => addPlain(cell, (v) => (row[c] = v)))
+            for (const fila of b.rows) {
+              if (Array.isArray(fila)) fila.forEach((celda, c) => agregarPlano(celda, (v) => (fila[c] = v)))
             }
           }
           break
         case "lineup":
           if (typeof b.lineup === "object" && b.lineup !== null) {
             const l = b.lineup as Record<string, unknown>
-            addPlain(l.title, (v) => (l.title = v))
-            addPlain(l.subtitle, (v) => (l.subtitle = v))
+            agregarPlano(l.title, (v) => (l.title = v))
+            agregarPlano(l.subtitle, (v) => (l.subtitle = v))
+          }
+          break
+
+                  case "grid":
+          if (typeof b.grid === "object" && b.grid !== null) {
+            const g = b.grid as Record<string, unknown>
+            agregarPlano(g.title, (v) => (g.title = v))
+            agregarPlano(g.subtitle, (v) => (g.subtitle = v))
           }
           break
       }
     }
 
-    const total = [...plain, ...html].reduce((n, item) => n + item.text.length, 0)
-    if (total > MAX_CHARS_PER_ARTICLE) {
+    const total = [...plano, ...html].reduce((n, elemento) => n + elemento.text.length, 0)
+    if (total > MAXIMO_CARACTERES_POR_ARTICULO) {
       return json({ error: "El artículo es demasiado largo para traducirlo de una vez." }, 413, cors)
     }
 
-    const translatedPlain = await deepl(plain.map((i) => i.text), false)
-    const translatedHtml = await deepl(html.map((i) => i.text), true)
-    plain.forEach((item, i) => item.set(translatedPlain[i]))
-    html.forEach((item, i) => item.set(translatedHtml[i]))
+    const planoTraducido = await deepl(plano.map((i) => i.text), false)
+    const htmlTraducido = await deepl(html.map((i) => i.text), true)
+    plano.forEach((elemento, i) => elemento.set(planoTraducido[i]))
+    html.forEach((elemento, i) => elemento.set(htmlTraducido[i]))
 
-    const { error: saveError } = await admin.from("article_translations").upsert(
+    const { error: errorGuardado } = await admin.from("article_translations").upsert(
       {
-        article_id: article.id,
+        article_id: articulo.id,
         lang: "en",
-        title: result.title.slice(0, 400),
-        excerpt: result.excerpt.slice(0, 1000),
-        image_alt: result.image_alt.slice(0, 400),
-        content,
-        source_hash: hash,
-        source_updated_at: article.updated_at,
+        title: resultado.title.slice(0, 400),
+        excerpt: resultado.excerpt.slice(0, 1000),
+        image_alt: resultado.image_alt.slice(0, 400),
+        content: contenido,
+        source_hash: huella,
+        source_updated_at: articulo.updated_at,
         auto: true,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "article_id,lang" }
     )
-    if (saveError) throw saveError
+    if (errorGuardado) throw errorGuardado
 
     return json({ ok: true, status: "translated", characters: total }, 200, cors)
   } catch (e) {
-    if (e instanceof DeepLError) {
+    if (e instanceof ErrorDeepL) {
       if (e.status === 456) {
         return json({ error: "Se ha agotado la cuota de traducción de DeepL de este mes." }, 429, cors)
       }

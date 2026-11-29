@@ -1,22 +1,22 @@
 import { createClient } from "jsr:@supabase/supabase-js@2"
-import { env } from "../_shared/config.ts"
-import { sendEmail } from "../_shared/email.ts"
-import { corsFor, json, UUID } from "../_shared/http.ts"
-import { confirmEmail, unsubscribeLinkEmail } from "../_shared/templates.ts"
+import { entorno } from "../_compartido/configuracion.ts"
+import { enviarCorreo } from "../_compartido/correo.ts"
+import { corsPara, json, UUID } from "../_compartido/http.ts"
+import { confirmarCorreo, correoEnlaceBaja } from "../_compartido/plantillas.ts"
 
-const CONSENT_VERSION = "2026-10"
-const COOLDOWN_MS = 5 * 60_000 // no reenviamos antes de 5 minutos
-const EXPIRE_MS = 7 * 24 * 3600_000 // la confirmación caduca a los 7 días
-const HOURLY_CAP = 100 // tope de correos de confirmación por hora (contra abusos)
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const VERSION_CONSENTIMIENTO = "2026-10"
+const ENFRIAMIENTO_MS = 5 * 60_000 // no reenviamos antes de 5 minutos
+const CADUCIDAD_MS = 7 * 24 * 3600_000 // la confirmación caduca a los 7 días
+const TOPE_POR_HORA = 100 // tope de correos de confirmación por hora (contra abusos)
+const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
-const admin = createClient(env.supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
+const admin = createClient(entorno.supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
   auth: { persistSession: false },
 })
 
-const COLUMNS = "id,email,status,confirm_token,unsub_token,last_email_at"
+const COLUMNAS = "id,email,status,confirm_token,unsub_token,last_email_at"
 
-interface Subscriber {
+interface Suscriptor {
   id: string
   email: string
   status: string
@@ -25,52 +25,52 @@ interface Subscriber {
   last_email_at: string | null
 }
 
-function normalizeEmail(v: unknown): string | null {
+function normalizarCorreo(v: unknown): string | null {
   if (typeof v !== "string") return null
   const e = v.trim().toLowerCase()
-  return e.length <= 254 && EMAIL.test(e) ? e : null
+  return e.length <= 254 && CORREO.test(e) ? e : null
 }
 
-async function findByEmail(email: string): Promise<Subscriber | null> {
-  const { data, error } = await admin
+async function buscarPorCorreo(correo: string): Promise<Suscriptor | null> {
+  const { data: datos, error } = await admin
     .from("newsletter_subscribers")
-    .select(COLUMNS)
-    .eq("email", email)
+    .select(COLUMNAS)
+    .eq("email", correo)
     .maybeSingle()
   if (error) throw error
-  return data as Subscriber | null
+  return datos as Suscriptor | null
 }
 
-function recentlyEmailed(s: Subscriber): boolean {
-  return s.last_email_at !== null && Date.now() - Date.parse(s.last_email_at) < COOLDOWN_MS
+function notificadoRecientemente(s: Suscriptor): boolean {
+  return s.last_email_at !== null && Date.now() - Date.parse(s.last_email_at) < ENFRIAMIENTO_MS
 }
 
-async function overHourlyCap(): Promise<boolean> {
-  const since = new Date(Date.now() - 3600_000).toISOString()
-  const { count, error } = await admin
+async function superaTopePorHora(): Promise<boolean> {
+  const desdeFecha = new Date(Date.now() - 3600_000).toISOString()
+  const { count: conteo, error } = await admin
     .from("newsletter_subscribers")
     .select("id", { count: "exact", head: true })
-    .gt("last_email_at", since)
+    .gt("last_email_at", desdeFecha)
   if (error) throw error
-  return (count ?? 0) >= HOURLY_CAP
+  return (conteo ?? 0) >= TOPE_POR_HORA
 }
 
-async function unsubscribeByToken(token: string): Promise<boolean> {
-  const { data, error } = await admin
+async function darDeBajaPorToken(token: string): Promise<boolean> {
+  const { data: datos, error } = await admin
     .from("newsletter_subscribers")
     .select("id,status")
     .eq("unsub_token", token)
     .maybeSingle()
   if (error) throw error
-  if (!data) return false
-  if (data.status !== "unsubscribed") {
+  if (!datos) return false
+  if (datos.status !== "unsubscribed") {
     const { error: e2 } = await admin
       .from("newsletter_subscribers")
   .update({
         status: "unsubscribed",
         unsubscribed_at: new Date().toISOString(),
         last_email_at: null,
-      })      .eq("id", data.id)
+      })      .eq("id", datos.id)
     if (e2) throw e2
   }
   return true
@@ -78,59 +78,59 @@ async function unsubscribeByToken(token: string): Promise<boolean> {
 
 type Cors = Record<string, string>
 
-async function subscribe(body: Record<string, unknown>, cors: Cors): Promise<Response> {
+async function suscribir(cuerpo: Record<string, unknown>, cors: Cors): Promise<Response> {
   // Campo trampa: los robots lo rellenan, las personas no lo ven
-  if (typeof body.website === "string" && body.website !== "") return json({ ok: true }, 200, cors)
+  if (typeof cuerpo.website === "string" && cuerpo.website !== "") return json({ ok: true }, 200, cors)
 
-  if (body.consent !== true) return json({ error: "Debes aceptar para suscribirte." }, 400, cors)
-  const email = normalizeEmail(body.email)
-  if (!email) return json({ error: "Escribe un correo válido." }, 400, cors)
+  if (cuerpo.consent !== true) return json({ error: "Debes aceptar para suscribirte." }, 400, cors)
+  const correo = normalizarCorreo(cuerpo.email)
+  if (!correo) return json({ error: "Escribe un correo válido." }, 400, cors)
 
-  let sub = await findByEmail(email)
+  let sub = await buscarPorCorreo(correo)
   // Respuesta idéntica si ya existe: no se revela quién está suscrito
   if (sub?.status === "active") return json({ ok: true }, 200, cors)
-  if (sub && recentlyEmailed(sub)) return json({ ok: true }, 200, cors)
+  if (sub && notificadoRecientemente(sub)) return json({ ok: true }, 200, cors)
 
-  if (await overHourlyCap()) {
+  if (await superaTopePorHora()) {
     return json({ error: "Hay demasiadas solicitudes ahora mismo. Inténtalo más tarde." }, 429, cors)
   }
 
-  const now = new Date().toISOString()
+  const ahora = new Date().toISOString()
   if (!sub) {
-    const { data, error } = await admin
+    const { data: datos, error } = await admin
       .from("newsletter_subscribers")
-      .insert({ email, consent_version: CONSENT_VERSION, last_email_at: now })
-      .select(COLUMNS)
+      .insert({ email: correo, consent_version: VERSION_CONSENTIMIENTO, last_email_at: ahora })
+      .select(COLUMNAS)
       .single()
     if (error) {
       if (error.code === "23505") return json({ ok: true }, 200, cors)
       throw error
     }
-    sub = data as Subscriber
+    sub = datos as Suscriptor
   } else {
-    const patch =
+    const cambios =
       sub.status === "unsubscribed"
         ? {
             status: "pending",
             confirm_token: crypto.randomUUID(),
-            consent_version: CONSENT_VERSION,
-            last_email_at: now,
+            consent_version: VERSION_CONSENTIMIENTO,
+            last_email_at: ahora,
           }
-        : { consent_version: CONSENT_VERSION, last_email_at: now }
-    const { data, error } = await admin
+        : { consent_version: VERSION_CONSENTIMIENTO, last_email_at: ahora }
+    const { data: datos, error } = await admin
       .from("newsletter_subscribers")
-      .update(patch)
+      .update(cambios)
       .eq("id", sub.id)
-      .select(COLUMNS)
+      .select(COLUMNAS)
       .single()
     if (error) throw error
-    sub = data as Subscriber
+    sub = datos as Suscriptor
   }
 
   try {
-    await sendEmail({
-      to: email,
-      ...confirmEmail(`${env.siteUrl}/newsletter/confirmar?token=${sub.confirm_token}`),
+    await enviarCorreo({
+      to: correo,
+      ...confirmarCorreo(`${entorno.siteUrl}/newsletter/confirmar?token=${sub.confirm_token}`),
     })
   } catch (e) {
     console.error("No se pudo enviar la confirmación", e)
@@ -141,26 +141,26 @@ async function subscribe(body: Record<string, unknown>, cors: Cors): Promise<Res
   return json({ ok: true }, 200, cors)
 }
 
-async function confirm(body: Record<string, unknown>, cors: Cors): Promise<Response> {
-  const token = body.token
+async function confirmar(cuerpo: Record<string, unknown>, cors: Cors): Promise<Response> {
+  const token = cuerpo.token
   if (typeof token !== "string" || !UUID.test(token)) {
     return json({ error: "Enlace no válido." }, 400, cors)
   }
 
-  const { data, error } = await admin
+  const { data: datos, error } = await admin
     .from("newsletter_subscribers")
     .select("id,status,last_email_at")
     .eq("confirm_token", token)
     .maybeSingle()
   if (error) throw error
 
-  if (!data || data.status === "unsubscribed") {
+  if (!datos || datos.status === "unsubscribed") {
     return json({ error: "Enlace no válido o ya utilizado." }, 404, cors)
   }
-  if (data.status === "active") return json({ ok: true }, 200, cors)
+  if (datos.status === "active") return json({ ok: true }, 200, cors)
 
-  const sentAt = data.last_email_at ? Date.parse(data.last_email_at) : 0
-  if (Date.now() - sentAt > EXPIRE_MS) {
+  const enviadoEn = datos.last_email_at ? Date.parse(datos.last_email_at) : 0
+  if (Date.now() - enviadoEn > CADUCIDAD_MS) {
     return json({ error: "El enlace ha caducado. Suscríbete de nuevo para recibir otro." }, 410, cors)
   }
 
@@ -171,29 +171,29 @@ async function confirm(body: Record<string, unknown>, cors: Cors): Promise<Respo
       confirmed_at: new Date().toISOString(),
       unsubscribed_at: null,
       last_email_at: null,
-    })    .eq("id", data.id)
+    })    .eq("id", datos.id)
   if (e2) throw e2
   return json({ ok: true }, 200, cors)
 }
 
-async function unsubscribe(body: Record<string, unknown>, cors: Cors): Promise<Response> {
-  const token = body.token
+async function darDeBaja(cuerpo: Record<string, unknown>, cors: Cors): Promise<Response> {
+  const token = cuerpo.token
   if (typeof token !== "string" || !UUID.test(token)) {
     return json({ error: "Enlace no válido." }, 400, cors)
   }
   // Si la fila ya se archivó, la persona ya está dada de baja: se responde igual
-  await unsubscribeByToken(token)
+  await darDeBajaPorToken(token)
   return json({ ok: true }, 200, cors)
 }
 
 // Quien no tiene a mano un correo anterior pide aquí un enlace de baja
-async function requestUnsubscribe(body: Record<string, unknown>, cors: Cors): Promise<Response> {
-  const email = normalizeEmail(body.email)
-  if (!email) return json({ error: "Escribe un correo válido." }, 400, cors)
+async function solicitarBaja(cuerpo: Record<string, unknown>, cors: Cors): Promise<Response> {
+  const correo = normalizarCorreo(cuerpo.email)
+  if (!correo) return json({ error: "Escribe un correo válido." }, 400, cors)
 
-  const sub = await findByEmail(email)
-  if (sub?.status !== "active" || recentlyEmailed(sub)) return json({ ok: true }, 200, cors)
-  if (await overHourlyCap()) {
+  const sub = await buscarPorCorreo(correo)
+  if (sub?.status !== "active" || notificadoRecientemente(sub)) return json({ ok: true }, 200, cors)
+  if (await superaTopePorHora()) {
     return json({ error: "Hay demasiadas solicitudes ahora mismo. Inténtalo más tarde." }, 429, cors)
   }
 
@@ -203,9 +203,9 @@ async function requestUnsubscribe(body: Record<string, unknown>, cors: Cors): Pr
     .eq("id", sub.id)
 
   try {
-    await sendEmail({
-      to: email,
-      ...unsubscribeLinkEmail(`${env.siteUrl}/newsletter/baja?token=${sub.unsub_token}`),
+    await enviarCorreo({
+      to: correo,
+      ...correoEnlaceBaja(`${entorno.siteUrl}/newsletter/baja?token=${sub.unsub_token}`),
     })
   } catch (e) {
     console.error("No se pudo enviar el enlace de baja", e)
@@ -215,41 +215,41 @@ async function requestUnsubscribe(body: Record<string, unknown>, cors: Cors): Pr
   return json({ ok: true }, 200, cors)
 }
 
-Deno.serve(async (req) => {
-  const cors = corsFor(req)
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors })
+Deno.serve(async (peticion) => {
+  const cors = corsPara(peticion)
+  if (peticion.method === "OPTIONS") return new Response("ok", { headers: cors })
 
   try {
-    const url = new URL(req.url)
+    const url = new URL(peticion.url)
 
     // Baja con un clic desde el propio cliente de correo (cabecera List-Unsubscribe)
     if (url.searchParams.get("action") === "one-click") {
-      if (req.method !== "POST") return new Response("Método no permitido", { status: 405 })
+      if (peticion.method !== "POST") return new Response("Método no permitido", { status: 405 })
       const token = url.searchParams.get("token") ?? ""
-      if (UUID.test(token)) await unsubscribeByToken(token)
+      if (UUID.test(token)) await darDeBajaPorToken(token)
       return new Response("ok", { status: 200 })
     }
 
-    if (req.method !== "POST") return json({ error: "Método no permitido" }, 405, cors)
+    if (peticion.method !== "POST") return json({ error: "Método no permitido" }, 405, cors)
 
-    let raw: unknown
+    let bruto: unknown
     try {
-      raw = await req.json()
+      bruto = await peticion.json()
     } catch {
       return json({ error: "Petición no válida." }, 400, cors)
     }
-    if (typeof raw !== "object" || raw === null) return json({ error: "Petición no válida." }, 400, cors)
-    const body = raw as Record<string, unknown>
+    if (typeof bruto !== "object" || bruto === null) return json({ error: "Petición no válida." }, 400, cors)
+    const cuerpo = bruto as Record<string, unknown>
 
-    switch (body.action) {
+    switch (cuerpo.action) {
       case "subscribe":
-        return await subscribe(body, cors)
+        return await suscribir(cuerpo, cors)
       case "confirm":
-        return await confirm(body, cors)
+        return await confirmar(cuerpo, cors)
       case "unsubscribe":
-        return await unsubscribe(body, cors)
+        return await darDeBaja(cuerpo, cors)
       case "request-unsubscribe":
-        return await requestUnsubscribe(body, cors)
+        return await solicitarBaja(cuerpo, cors)
       default:
         return json({ error: "Acción no válida." }, 400, cors)
     }
